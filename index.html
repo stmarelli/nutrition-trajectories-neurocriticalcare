@@ -259,7 +259,7 @@
 <main id="view"></main>
 <div id="nav"></div>
 <footer>
-  Nutrition Trajectories in NeuroCriticalCare v0.7 · strumento personale di supporto, non sostituisce il giudizio clinico<br>
+  Nutrition Trajectories in NeuroCriticalCare v0.8 · strumento personale di supporto, non sostituisce il giudizio clinico<br>
   Dati salvati solo su questo dispositivo
 </footer>
 <input id="file" type="file" accept="application/json,.json" hidden>
@@ -270,7 +270,7 @@
 /* =====================================================================
    1. COSTANTI, SCHEMA DEI CAMPI, RIFERIMENTI
    ===================================================================== */
-const VERSION = '0.7';
+const VERSION = '0.8';
 const KEY = 'nutrineuro.v1';                        // chiave di salvataggio (invariata: i dati della v0.1 restano leggibili)
 const U2N = 2 * 14.007 / 60.056;                    // g di azoto per g di urea (≈ 0,4665)
 
@@ -489,7 +489,7 @@ async function saveFile(name, text, mime) {
 const oggi = () => new Date().toISOString().slice(0, 10);          // solo per il nome del file
 
 async function exportJson() {
-  const ok = await saveFile(`nutrition-trajectories-backup-${oggi()}.json`, JSON.stringify(db, null, 1), 'application/json');
+  const ok = await saveFile(`nutrition-trajectories-backup-${oggi()}.json`, JSON.stringify(Object.assign({}, db, { da: db.operatore || '' }), null, 1), 'application/json');
   if (ok) { db.lastBackup = Date.now(); save(); render(); }
 }
 
@@ -512,19 +512,54 @@ function exportCsv() {
 }
 
 // Import: per ogni paziente vince la versione modificata più di recente
+// ---------- Condivisione manuale: unione giornata per giornata ----------
+// Ogni giornata salvata porta ora e sigla dell'ultima modifica (_m); le giornate cancellate lasciano una traccia (deleted).
+const PROFILO = ['code', 'sex', 'age', 'height', 'peso', 'dx'].concat(RISK_FIELDS.filter(r => r.k).map(r => r.k));
+const dayT = d => d && d._m && d._m.t ? d._m.t : 0;
+const canonDay = d => JSON.stringify(Object.keys(d).filter(k => k !== '_m').sort().map(k => [k, d[k]]));
+
+function mergePatient(mio, q, st) {
+  // anagrafica e profilo di rischio: vince la scheda con il profilo modificato più di recente
+  const pm = mio.pu || mio.updated || 0, pq = q.pu || q.updated || 0;
+  if (pq > pm) { for (const k of PROFILO) { if (k in q) mio[k] = q[k]; else delete mio[k]; } mio.pu = pq; st.profili++; }
+  const tomb = Object.assign({}, mio.deleted);
+  for (const [g, t] of Object.entries(q.deleted || {})) tomb[g] = Math.max(tomb[g] || 0, t);
+  const preferQ = (q.updated || 0) > (mio.updated || 0), qd = q.days || {};     // senza metadati vince il paziente modificato più di recente
+  for (const g of new Set([...Object.keys(mio.days), ...Object.keys(qd)])) {
+    const a = mio.days[g], b = qd[g], tg = tomb[g] || 0;
+    if (a && !b) { if (tg && tg >= dayT(a)) { delete mio.days[g]; st.eliminate++; } }
+    else if (!a && b) { if (tg && tg >= dayT(b)) st.eliminate++; else { mio.days[g] = b; st.aggiunte++; } }
+    else if (canonDay(a) !== canonDay(b)) {
+      const ta = dayT(a), tb = dayT(b), vinceB = tb > ta || (tb === ta && preferQ);
+      if (ta && tb) st.conflitti.push(`${mio.code} giornata ${g}: tenuta la modifica ${vinceB ? 'del file' : 'locale'} (più recente)`);
+      if (vinceB) { mio.days[g] = b; st.sostituite++; } else st.tenute++;
+    } else if (dayT(b) > dayT(a)) mio.days[g] = b;
+  }
+  for (const g of Object.keys(tomb)) if (mio.days[g] && dayT(mio.days[g]) > tomb[g]) delete tomb[g];    // cancellazioni superate da una modifica più recente
+  mio.deleted = tomb;
+  mio.updated = Math.max(mio.updated || 0, q.updated || 0);
+}
+
+const hasUndo = () => { try { return !!localStorage.getItem(KEY + '.preimport'); } catch (e) { return false; } };
+
 function importJson(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return alert('Il file non è un backup valido.'); }
   if (!data || !Array.isArray(data.patients)) return alert('Il file non è un backup di Nutrition Trajectories.');
-  let nuovi = 0, aggiornati = 0, tenuti = 0;
+  try { localStorage.setItem(KEY + '.preimport', JSON.stringify(db)); } catch (e) {}      // copia di sicurezza: permette di annullare l'import
+  const st = { nuovi: 0, uniti: 0, aggiunte: 0, sostituite: 0, tenute: 0, eliminate: 0, profili: 0, conflitti: [], rinominati: [] };
   for (const q of data.patients) {
     const mio = db.patients.find(p => p.id === q.id);
-    if (!mio) { db.patients.push(q); nuovi++; }
-    else if ((q.updated || 0) > (mio.updated || 0)) { Object.assign(mio, q); aggiornati++; }
-    else tenuti++;
+    if (mio) { mergePatient(mio, q, st); st.uniti++; continue; }
+    const esiste = c => db.patients.some(p => p.code.toLowerCase() === String(c).toLowerCase());
+    if (esiste(q.code)) { const vecchio = q.code; let n = 2; while (esiste(`${vecchio} (${n})`)) n++; q.code = `${vecchio} (${n})`; st.rinominati.push(`${vecchio} → ${q.code}`); }
+    q.days = q.days || {}; db.patients.push(q); st.nuovi++;
   }
   save(); render();
-  alert(`Import completato.\nNuovi pazienti: ${nuovi}\nAggiornati dal file: ${aggiornati}\nGià più recenti qui (non toccati): ${tenuti}`);
+  alert(`Import completato${data.da ? ' (file di ' + data.da + ')' : ''}.\nNuovi pazienti: ${st.nuovi}\nPazienti uniti: ${st.uniti}\nGiornate aggiunte dal file: ${st.aggiunte}\nGiornate sostituite dal file (più recenti): ${st.sostituite}\nGiornate tenute (più recenti qui): ${st.tenute}\nGiornate eliminate (cancellazione più recente): ${st.eliminate}`
+    + (st.rinominati.length ? `\nCodici già presenti, rinominati: ${st.rinominati.join('; ')}` : '')
+    + (st.conflitti.length ? `\nModificate da entrambi:\n- ${st.conflitti.slice(0, 6).join('\n- ')}${st.conflitti.length > 6 ? '\n- …' : ''}` : '')
+    + '\nSe qualcosa non torna: Home → "Annulla ultimo import".');
 }
 
 /* =====================================================================
@@ -1436,6 +1471,7 @@ function viewHome() {
         <button class="btn" data-act="exportJson">${ic('download', 18)} Esporta backup</button>
         <button class="btn" data-act="importFile">${ic('upload', 18)} Importa backup</button>
         <button class="btn" data-act="exportCsv">${ic('file', 18)} Esporta tabella CSV</button>
+        ${hasUndo() ? `<button class="btn" data-act="undoImport">${ic('left', 18)} Annulla ultimo import</button>` : ''}
       </div></div>
     <a class="btn" href="#/settings">${ic('sliders', 18)} Parametri di calcolo e fonti</a>` };
 }
@@ -1446,7 +1482,8 @@ function viewSettings() {
     <input id="${s.k}" name="${s.k}" type="number" inputmode="decimal" step="${s.step}" value="${S(s.k)}"><div class="hint">${esc(s.hint)}</div>`).join('');
   const refs = Object.values(REFS).map(r => `<p class="src">${esc(r)}</p>`).join('');
   return { title: 'Parametri e fonti', back: '#/', html: `
-    <form class="card" data-form="settings"><h3>Parametri di calcolo</h3>${righe}
+    <form class="card" data-form="settings"><h3>Chi sei (facoltativo)</h3><label for="operatore">Sigla operatore</label><input id="operatore" name="operatore" maxlength="8" autocomplete="off" value="${esc(db.operatore || '')}"><div class="hint">Una sigla breve (per esempio le iniziali). Si salva con le giornate che modifichi e compare a chi riceve i tuoi file. Resta solo su questo dispositivo e nei file che esporti.</div>
+      <h3 style="margin-top:22px">Parametri di calcolo</h3>${righe}
       <div class="btns" style="margin-top:14px"><button class="btn primary">Salva</button><button type="button" class="btn" data-act="resetSettings">Ripristina predefiniti</button></div></form>
     <h2>Come leggere i suggerimenti</h2>
     <div class="card muted"><b>Evidenza</b> indica il disegno della fonte (consenso di esperti, osservazionale, post-hoc di RCT, protocollo di reparto…); <b>forza</b> è una valutazione indicativa dell'app (Moderata, Bassa, Molto bassa), non un GRADE formale. Nella terapia intensiva nutrizionale la maggior parte delle indicazioni è di forza bassa: il <b>perché fisiopatologico</b> serve a ragionare sul singolo paziente, non a sostituire il giudizio clinico. Nessuna soglia di urea, UCR, IGF-1 o PCR è validata per modificare la dose di nutrienti.</div>
@@ -1533,7 +1570,7 @@ function tabGiornate(p) {
   const n = dayNums(p);
   const righe = n.map(g => {
     const d = p.days[g], c = derived(p, d);
-    return `<tr data-act="go" data-to="#/p/${p.id}/d/${g}"><td>${g}</td><td>${esc(d.via || '–')}</td><td>${fmt(c.kcalTot)}</td><td>${fmt(c.pctRee)}</td>
+    return `<tr data-act="go" data-to="#/p/${p.id}/d/${g}"><td>${g}${d._m && d._m.o ? ` <small>${esc(d._m.o)}</small>` : ''}</td><td>${esc(d.via || '–')}</td><td>${fmt(c.kcalTot)}</td><td>${fmt(c.pctRee)}</td>
       <td>${fmt(c.protKg, 2)}</td><td>${fmt(c.nb, 1)}</td><td>${fmt(c.bunCr, 1)}</td><td>${fmt(d.p, 1)}</td></tr>`;
   }).join('');
   return `${n.length ? `<div class="card scroll"><table><thead><tr><th>Giorno</th><th>Via</th><th>kcal</th><th>%REE</th><th>Prot g/kg</th><th>BA</th><th>BUN/Cr</th><th>P</th></tr></thead>
@@ -1631,6 +1668,9 @@ function tabProfilo(p) {
       <dt>NUTRIC (senza IL-6)</dt><dd>${T ? T.nutric.score + (T.nutric.high ? ' · alto' : ' · basso') : 'dati mancanti'}</dd>
       <dt>Rischio di rialimentazione</dt><dd>${r.level}</dd></dl>
       <a class="btn" style="margin:12px 0 0" href="#/p/${p.id}/edit">Modifica anagrafica e rischio</a></div>
+    <h2>Condividere questo paziente</h2>
+    <div class="card"><p class="hint" style="margin:0 0 10px">Crea un file con questo paziente (giornate, profilo e sigla di chi le ha modificate). Chi lo importa lo unisce al proprio giornata per giornata: vale la modifica più recente. Invialo solo con canali approvati dall'ospedale.</p>
+      <button class="btn primary" data-act="sharePatient" data-id="${p.id}">${ic('upload', 18)} Esporta / invia questo paziente</button></div>
     <h2>Gestione</h2><button class="btn danger" data-act="delPatient" data-id="${p.id}">Elimina paziente</button>`;
 }
 
@@ -1674,6 +1714,7 @@ function submitPatient(form) {
   let p = db.patients.find(q => q.id === id);
   if (p) { for (const r of RISK_FIELDS.filter(r => r.k && r.t !== 'gr')) if (!(r.k in dati)) delete p[r.k]; Object.assign(p, dati); }
   else { p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), ...dati, days: {} }; db.patients.push(p); }
+  p.pu = Date.now();          // ora dell'ultima modifica del profilo, per la condivisione
   savePatient(p);
   location.hash = '#/p/' + p.id;
 }
@@ -1729,11 +1770,15 @@ function dayInit(p, n) {
 }
 const prefillNote = (nuovo, prev, prevD) => nuovo && prevD ? `<div class="hint" style="margin:0 0 10px">Fase, via, energia, proteine e peso sono precompilati dalla giornata ${prev}; il valore di ieri compare anche in ogni campo: tocca + per riprenderlo.</div>` : '';
 
+// Ultima modifica della giornata (solo tempo relativo e sigla)
+const relT = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'adesso' : m < 60 ? m + ' min fa' : m < 1440 ? Math.round(m / 60) + ' h fa' : Math.round(m / 1440) + ' giorni fa'; };
+const metaNote = d => d && d._m && d._m.t ? `<div class="hint" style="margin:0 0 10px">Ultima modifica${d._m.o ? ' di ' + esc(d._m.o) : ''}: ${relT(d._m.t)}.</div>` : '';
+
 // Giornata RAPIDA: i dati essenziali per REE, bilancio azotato e decisione su energia e proteine
 function viewQuick(p, n) {
   const { d, prevD, nuovo, prev } = dayInit(p, n);
   return { title: `${p.code} · giornata ${n}`, back: '#/p/' + p.id, live: true, nav: liveBar(false), after: () => updatePreview(),
-    html: dayHead(p, n, 'q') + prefillNote(nuovo, prev, prevD)
+    html: dayHead(p, n, 'q') + prefillNote(nuovo, prev, prevD) + metaNote(p.days[n])
       + `<form id="dayform" data-form="day" data-mode="q" data-id="${p.id}" data-day="${n}">${QSEC.map(s => secHtml(s, d, prevD)).join('')}
       <div id="decbox"></div>
       <div class="card calc"><h3>Calcoli automatici</h3><div id="preview"></div></div>
@@ -1765,7 +1810,7 @@ function viewDay(p, n) {
     return `<details class="sec"${aperto ? ' open' : ''}><summary><span class="sic">${ic(GIC[g.id] || 'sliders')}</span><span class="stl">${esc(g.title)}</span><span class="bdg" data-keys="${g.fields.map(f => f.k).join(',')}">0/${g.fields.length}</span></summary>${campi}</details>`;
   }).join('');
   return { title: `${p.code} · giornata ${n}`, back: '#/p/' + p.id + '/giornate', live: true, nav: liveBar(false), after: () => updatePreview(),
-    html: dayHead(p, n, 'd') + prefillNote(nuovo, prev, prevD)
+    html: dayHead(p, n, 'd') + prefillNote(nuovo, prev, prevD) + metaNote(p.days[n])
       + `<form id="dayform" data-form="day" data-mode="d" data-id="${p.id}" data-day="${n}">${gruppi}
       <div id="decbox"></div>
       <div class="card calc"><h3>Calcoli automatici</h3><div id="preview"></div></div>
@@ -1806,7 +1851,8 @@ function persistDay(form) {
   const p = patientById(form.dataset.id);
   if (!p || p.id === 'calc') return false;
   const d = applyForm(form, p.days[form.dataset.day] || {});
-  if (!Object.keys(d).length) return false;
+  if (!Object.keys(d).some(k => k !== '_m')) return false;
+  d._m = { t: Date.now(), o: db.operatore || '' };            // ora e sigla dell'ultima modifica, per la condivisione
   p.days[form.dataset.day] = d; savePatient(p); form.dataset.dirty = '';
   return true;
 }
@@ -1882,6 +1928,12 @@ const ACTIONS = {
   // salva (se hai toccato dei campi) e poi vai: cambiare giornata o modalità non fa perdere i dati
   goSave: t => { const f = document.querySelector('form[data-form=day]'); if (f && f.dataset.dirty && f.dataset.id !== 'calc') persistDay(f); location.hash = t.dataset.to; },
   pickDay: t => { const g = parseInt(prompt('Vai alla giornata numero:', t.dataset.n), 10); if (g >= 1 && g <= 400) ACTIONS.goSave({ dataset: { to: `#/p/${t.dataset.id}/${t.dataset.mode}/${g}` } }); },
+  sharePatient: t => { const p = db.patients.find(q => q.id === t.dataset.id); saveFile(`nutrition-trajectories-${String(p.code).replace(/[^\w-]+/g, '_')}-${oggi()}.json`, JSON.stringify({ version: 2, da: db.operatore || '', patients: [p] }, null, 1), 'application/json'); },
+  undoImport: () => {
+    if (!confirm('Annullare l\'ultimo import e tornare ai dati di prima?')) return;
+    try { const raw = localStorage.getItem(KEY + '.preimport'); if (!raw) return; db = JSON.parse(raw); localStorage.removeItem(KEY + '.preimport'); save(); render(); }
+    catch (e) { alert('Impossibile annullare l\'import.'); }
+  },
   pick: t => { const f = t.closest('form'), el = f.elements[t.dataset.k], on = el.value === t.dataset.v; setField(f, t.dataset.k, on ? '' : t.dataset.v); el.dispatchEvent(new Event('input', { bubbles: true })); },
   step: t => {
     const f = t.closest('form'), el = f.elements[t.dataset.k], inc = +el.dataset.inc || 1, dir = +t.dataset.d;
@@ -1904,7 +1956,7 @@ const ACTIONS = {
   },
   delDay: t => {
     const p = db.patients.find(q => q.id === t.dataset.id);
-    if (confirm(`Eliminare la giornata ${t.dataset.day}?`)) { delete p.days[t.dataset.day]; savePatient(p); location.hash = '#/p/' + p.id + '/giornate'; }
+    if (confirm(`Eliminare la giornata ${t.dataset.day}?`)) { delete p.days[t.dataset.day]; (p.deleted = p.deleted || {})[t.dataset.day] = Date.now(); savePatient(p); location.hash = '#/p/' + p.id + '/giornate'; }
   },
   delPatient: t => {
     const p = db.patients.find(q => q.id === t.dataset.id);
@@ -1924,6 +1976,7 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'day') submitDay(f);
   if (f.dataset.form === 'settings') {
     for (const s of SETTINGS_DEF) { const v = parseFloat(f.elements[s.k].value); if (!isNaN(v)) db.settings[s.k] = v; }
+    db.operatore = String(f.elements.operatore.value || '').trim().slice(0, 8);
     save(); location.hash = '#/';
   }
 });

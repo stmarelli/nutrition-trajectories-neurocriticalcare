@@ -6,9 +6,9 @@ Non è un dispositivo medico, non è validato e non sostituisce il giudizio clin
 
 ## Privacy
 
-Tutti i dati restano nel browser del dispositivo in uso (memoria locale): non c'è alcun server e nessun dato viene inviato in rete. I pazienti sono identificati solo da un codice fittizio e non si salvano date di calendario, solo il numero di giornata di ricovero. Non inserire nomi, iniziali, date di nascita, numeri di cartella o di letto.
+Tutti i dati restano nel browser del dispositivo in uso (memoria locale): non c'è alcun server e nessun dato viene inviato in rete. I pazienti sono identificati solo da un codice fittizio e non si salvano date di calendario, solo il numero di giornata di ricovero. L'unico dato temporale è l'ora dell'ultima modifica di ogni scheda e di ogni giornata, con una sigla operatore facoltativa che scegli tu in Parametri; sigla e ora viaggiano nei file che esporti. Non inserire nomi, iniziali, date di nascita, numeri di cartella o di letto.
 
-I dati non si sincronizzano da soli tra telefono e computer: si usano «Esporta backup» e «Importa backup». Senza backup, cancellando i dati del browser o cambiando telefono si perdono.
+I dati non si sincronizzano da soli tra telefono e computer o tra colleghi: si usano «Esporta backup» e «Importa backup», oppure, per passare un solo paziente, «Esporta / invia questo paziente» nella scheda Profilo. All'import le giornate si uniscono una per una (vale la modifica più recente, con la sigla di chi l'ha fatta), un paziente con codice già presente viene rinominato, e «Annulla ultimo import» in Home ripristina lo stato precedente. Il file va inviato solo con canali approvati dall'ospedale. Senza backup, cancellando i dati del browser o cambiando telefono si perdono.
 
 ## Come si usa
 
