@@ -24,6 +24,7 @@ Navigazione in basso nelle pagine del paziente: Oggi (cruscotto, decisione di og
 - `index.html`: tutta l'app (schema dei campi, calcoli, lettura metabolica, tendenze, grafici, viste).
 - `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`: servono per installarla sul telefono e usarla offline.
 - `docs/Revisione_consigli_tendenza.md`: tutte le regole di tendenza con soglie, testo mostrato e fonti, per la revisione.
+- `fonts/`: il carattere Inter (licenza SIL Open Font License 1.1, testo in `fonts/Inter-OFL.txt`), incluso nell'app per funzionare anche offline.
 - `tests/test.html`: verifiche automatiche (formule, regole, schede, salvataggio).
 
 ## Verifiche automatiche

@@ -21,12 +21,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#08386a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nutri Trajectories">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <title>Nutrition Trajectories in NeuroCriticalCare</title>
 <style>
   /* Colori come variabili: tema chiaro/scuro automatico secondo il sistema */
@@ -135,12 +137,12 @@
   body{background:var(--bg);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
   body.has-live main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
   body.has-live footer{display:none}
-  .top{background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 4px 18px rgba(13,148,136,.28)}
+  .top{background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 4px 18px rgba(8,56,106,.28)}
   .back{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.24);padding:0;font-size:1.5rem}
   main{animation:fade .3s ease} @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .card,details.sec,.tile{border-radius:var(--r);box-shadow:var(--shadow)}
   .btn{border-radius:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s} .btn:active{transform:scale(.98)}
-  .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 6px 16px rgba(13,148,136,.32)}
+  .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 6px 16px rgba(8,56,106,.32)}
   .btn.sm{width:auto;padding:8px 14px;margin:0;font-size:.85rem}
   input,select{border-radius:14px;border-width:1.5px;background:var(--soft)}
   .ic{flex:none;vertical-align:middle}
@@ -151,7 +153,7 @@
   .stp{width:48px;border:0;background:transparent;color:var(--brand);font-size:1.5rem;font-weight:600;cursor:pointer;line-height:1} .stp:active{background:var(--brand-soft)}
   .chips-row{display:flex;flex-wrap:wrap;gap:8px}
   .chipb{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:10px 15px;font:inherit;font-size:.92rem;font-weight:650;cursor:pointer;transition:all .15s} .chipb:active{transform:scale(.96)}
-  .chipb.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--brand-ink);box-shadow:0 5px 14px rgba(13,148,136,.32)}
+  .chipb.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--brand-ink);box-shadow:0 5px 14px rgba(8,56,106,.32)}
   label .u{color:var(--muted);font-weight:500}
   details.sec>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer;font-weight:720}
   details.sec>summary::-webkit-details-marker{display:none}
@@ -164,7 +166,7 @@
   .pill{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 12px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:none}
   .seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px}
   .seg a,.seg button{flex:1;text-align:center;text-decoration:none;color:var(--muted);font:inherit;font-weight:700;font-size:.9rem;padding:9px 4px;border:0;background:transparent;border-radius:11px;cursor:pointer}
-  .seg .on{background:var(--brand);color:var(--brand-ink);box-shadow:0 4px 12px rgba(13,148,136,.3)}
+  .seg .on{background:var(--brand);color:var(--brand-ink);box-shadow:0 4px 12px rgba(8,56,106,.3)}
   .livebar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
   .livebar .in{display:flex;align-items:center;gap:10px;width:100%;max-width:656px}
   .lm{flex:1;text-align:center;min-width:0} .lm span{display:block;font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700} .lm b{font-size:1.05rem;font-variant-numeric:tabular-nums}
@@ -195,12 +197,12 @@
   .bnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:18px;text-decoration:none;color:var(--muted);font-size:.68rem;font-weight:700;transition:all .15s}
   .bnav a.on{background:var(--brand-soft);color:var(--brand)}
   .fab{position:fixed;right:18px;bottom:calc(100px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;z-index:31;display:grid;place-items:center;cursor:pointer;color:var(--brand-ink);
-       background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 10px 26px rgba(13,148,136,.5);transition:transform .15s} .fab:active{transform:scale(.92)}
+       background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 10px 26px rgba(8,56,106,.5);transition:transform .15s} .fab:active{transform:scale(.92)}
   .av{display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:780;flex:none;background:hsl(var(--h) 52% 42%);box-shadow:0 4px 12px hsl(var(--h) 52% 42% / .4)}
   .banner{display:flex;align-items:center;gap:14px;margin:0 0 14px} .bn-t{font-size:1.3rem;font-weight:780;line-height:1.15} .bn-c{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-  .hero{border-radius:24px;padding:20px;margin:0 0 16px;color:var(--brand-ink);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 12px 30px rgba(13,148,136,.35)}
+  .hero{border-radius:24px;padding:20px;margin:0 0 16px;color:var(--brand-ink);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 12px 30px rgba(8,56,106,.35)}
   .hero h2{margin:0 0 2px;font-size:1.5rem;color:inherit;text-transform:none;letter-spacing:0} .hero p{margin:0 0 14px;opacity:.92;font-size:.92rem}
-  .hero .btns{gap:10px} .hero .btn{background:rgba(255,255,255,.95);color:#0b5f57;border:0;margin:0;box-shadow:none}
+  .hero .btns{gap:10px} .hero .btn{background:rgba(255,255,255,.95);color:#0a3a6c;border:0;margin:0;box-shadow:none}
   .pt{display:flex;align-items:center;gap:14px;transition:transform .12s} .pt:active{transform:scale(.985)}
   .pt-b{flex:1;min-width:0} .pt-b b{font-size:1.05rem} .pt-s{margin-top:4px}
   .dotst{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none} .dotst.ok{background:var(--ok)} .dotst.info{background:var(--info)} .dotst.warn{background:var(--warn)} .dotst.bad{background:var(--bad)}
@@ -208,17 +210,56 @@
   [hidden]{display:none!important}
   .dayno{background:none;border:0;font:inherit;font-size:1.2rem;font-weight:780;color:var(--ink);cursor:pointer;border-bottom:2px dotted var(--muted);padding:0 2px}
   .top h1{white-space:normal;line-height:1.2;font-size:1.02rem}
+
+  /* ===== v0.7: palette ricavata dall'illustrazione (blu navy e azzurri, accenti verde e arancio) + carattere Inter ===== */
+  @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/inter-latin-wght-normal.woff2") format("woff2")}
+  :root{
+    --bg:#eef4fa; --card:#ffffff; --soft:#f3f8fd; --ink:#0b2442; --muted:#53708c; --line:#d3e1ef; --glass:rgba(255,255,255,.9);
+    --brand:#0a477f; --brand2:#2a76b9; --brand-ink:#ffffff; --brand-soft:#dbe9f7;
+    --hdr1:#08386a; --hdr2:#2a76b9; --hdr-ink:#ffffff;
+    --ok:#2f7d32; --warn:#b45309; --bad:#b91c1c; --info:#5b5bd6;
+    --ok-bg:#e0f2e1; --warn-bg:#fdf0d5; --bad-bg:#fde4e1; --info-bg:#e6e6fb;
+    --c1:#1f6fb4; --c2:#e8912d; --c3:#4da136; --band:rgba(31,111,180,.14);
+    --shadow:0 1px 2px rgba(8,56,104,.07),0 8px 22px rgba(8,56,104,.09);
+  }
+  @media (prefers-color-scheme: dark){ :root{
+    --bg:#08131f; --card:#0f2236; --soft:#0b1b2c; --ink:#e7f0fa; --muted:#93abc4; --line:#1f3550; --glass:rgba(15,34,54,.9);
+    --brand:#7dbcf2; --brand2:#a8d3f7; --brand-ink:#06182b; --brand-soft:#12304e;
+    --hdr1:#0d4a85; --hdr2:#2f7fc4; --hdr-ink:#ffffff;
+    --ok:#6fcf74; --warn:#f5b04a; --bad:#f48a80; --info:#a3a3f5;
+    --ok-bg:#12331a; --warn-bg:#3a2a0c; --bad-bg:#3b1a17; --info-bg:#232358;
+    --c1:#6fb3ee; --c2:#f5a742; --c3:#7fcf5f; --band:rgba(111,179,238,.16);
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 10px 26px rgba(0,0,0,.4);
+  } }
+  body{background:var(--bg) radial-gradient(900px 340px at 50% -80px,var(--brand-soft),transparent 72%) no-repeat;
+       font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;letter-spacing:-.003em;font-variant-numeric:normal;-webkit-font-smoothing:antialiased}
+  .top,.hero{background:linear-gradient(135deg,var(--hdr1),var(--hdr2));color:var(--hdr-ink)}
+  .btn.primary,.chipb.on,.fab,.seg .on{background:linear-gradient(135deg,var(--hdr1),var(--hdr2));color:var(--hdr-ink);border-color:transparent}
+  .hero .btn{background:rgba(255,255,255,.96);color:#0a3a6c}
+  /* compilazione più facile: etichette nitide, numeri grandi e a larghezza fissa, tasti più ampi */
+  label{font-weight:600;font-size:.88rem;color:var(--muted)}
+  input,select{font-size:17px}
+  .ig input{font-size:19px;font-weight:650;letter-spacing:0}
+  .stp{width:54px;font-size:1.6rem}
+  .chipb{font-size:.95rem;padding:11px 16px}
+  h2{font-weight:700} .tile .val,.bn-t,.dayhead b,.dayno{font-weight:750}
+  /* logo dell'app in alto a destra: piccolo, tondo, discreto (torna alla home) */
+  .logo{flex:none;display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.18);margin-left:4px}
+  .logo img{display:block;width:100%;height:100%}
+  @media (min-width:900px){ .logo{width:40px;height:40px} }
+  .spark{vector-effect:non-scaling-stroke} .spark-end{stroke:var(--c1);stroke-width:6;stroke-linecap:round;vector-effect:non-scaling-stroke}
 </style>
 </head>
 <body>
 <header class="top">
   <a id="back" class="back" href="#/" hidden>‹</a>
   <h1 id="title">Nutrition Trajectories in NeuroCriticalCare</h1>
+  <a class="logo" href="#/" data-act="goSave" data-to="#/" aria-label="Home"><img src="icon-192.png" alt="" width="36" height="36"></a>
 </header>
 <main id="view"></main>
 <div id="nav"></div>
 <footer>
-  Nutrition Trajectories in NeuroCriticalCare v0.6 · strumento personale di supporto, non sostituisce il giudizio clinico<br>
+  Nutrition Trajectories in NeuroCriticalCare v0.7 · strumento personale di supporto, non sostituisce il giudizio clinico<br>
   Dati salvati solo su questo dispositivo
 </footer>
 <input id="file" type="file" accept="application/json,.json" hidden>
@@ -229,7 +270,7 @@
 /* =====================================================================
    1. COSTANTI, SCHEMA DEI CAMPI, RIFERIMENTI
    ===================================================================== */
-const VERSION = '0.6';
+const VERSION = '0.7';
 const KEY = 'nutrineuro.v1';                        // chiave di salvataggio (invariata: i dati della v0.1 restano leggibili)
 const U2N = 2 * 14.007 / 60.056;                    // g di azoto per g di urea (≈ 0,4665)
 
@@ -1239,7 +1280,7 @@ function spark(pts) {
   const x0 = Math.min(...xs), x1 = Math.max(...xs) || 1, y0 = Math.min(...ys), y1 = Math.max(...ys);
   const X = v => 3 + (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0)) * (W - 6), Y = v => H - 3 - (y1 === y0 ? 0.5 : (v - y0) / (y1 - y0)) * (H - 6);
   const last = pts[pts.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="26" preserveAspectRatio="none"><polyline class="spark" points="${pts.map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}"/><circle class="spark-dot" cx="${X(last[0])}" cy="${Y(last[1])}" r="2.6"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="26" preserveAspectRatio="none"><polyline class="spark" points="${pts.map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}"/><line class="spark-end" x1="${X(last[0])}" y1="${Y(last[1])}" x2="${X(last[0]) + 0.01}" y2="${Y(last[1])}"/></svg>`;
 }
 // Anello di avanzamento per i riquadri energia/proteine
 function ring(pct, tone) {
@@ -1668,7 +1709,7 @@ function secHtml(sec, d, prevD) {
 }
 
 // Barra fissa in basso con i risultati che si aggiornano mentre scrivi
-const liveBar = calc => `<div class="livebar"><div class="in"><div class="lm"><span>REE kcal</span><b id="lm0">–</b></div><div class="lm"><span>Energia/REE</span><b id="lm2">–</b></div>`
+const liveBar = calc => `<div class="livebar"><div class="in"><div class="lm"><span>REE kcal</span><b id="lm0">–</b></div><div class="lm"><span>% REE</span><b id="lm2">–</b></div>`
   + `<div class="lm"><span>Prot g/kg</span><b id="lm3">–</b></div><div class="lm"><span>BA g N</span><b id="lm4">–</b></div>${calc ? '' : '<button class="btn primary" form="dayform">Salva</button>'}</div></div>`;
 
 // Giorno precedente/successivo e scelta rapida/completa: salvano prima di spostarsi, così non si perde nulla
