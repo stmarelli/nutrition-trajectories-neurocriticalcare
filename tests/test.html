@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<!-- Banco di prova v0.2: carica l'app in un iframe (stessa origine), la usa come un utente e controlla i risultati.
+     Ogni controllo scrive OK/FAIL in #out; il testo viene letto con chrome --headless --dump-dom. -->
+<html><head><meta charset="utf-8"></head><body>
+<h1 style="font:600 18px system-ui">Nutrition Trajectories in NeuroCriticalCare: verifiche automatiche</h1>
+<p style="font:14px system-ui">Cancella i dati dell'app sull'indirizzo in cui gira: va aperta solo da localhost (vedi README). Alla fine compare «RIEPILOGO».</p>
+<iframe id="app" src="../index.html" style="width:390px;height:800px"></iframe>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out');
+const log = (ok, msg) => { out.textContent += (ok ? 'OK   ' : 'FAIL ') + msg + '\n'; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const frame = document.getElementById('app');
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+
+function fill(win, name, value) {
+  const el = win.document.querySelector(`[name="${name}"]`);
+  el.value = value; el.dispatchEvent(new win.Event('input', { bubbles: true }));
+}
+function submit(win) {
+  const f = win.document.querySelector('form');
+  if (!f.checkValidity()) return false;
+  f.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+  return true;
+}
+const txt = (win, sel) => (win.document.querySelector(sel) || {}).textContent || '';
+const all = (win, sel) => win.document.querySelectorAll(sel);
+
+async function run() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) { out.textContent = 'Test non eseguiti: cancellerebbero i dati reali dell\'app. Aprili solo da localhost (vedi README).'; return; }
+  try {
+    let W = frame.contentWindow;
+    W.localStorage.clear(); W.location.hash = '#/'; W.location.reload(); await sleep(400); W = frame.contentWindow;
+    const DB = () => W.eval('db');
+    log(txt(W, '#view').includes('Nessun paziente'), 'home vuota all\'avvio');
+
+    // ---------- paziente con profilo di rischio (NUTRIC alto, rialimentazione bassa) ----------
+    W.location.hash = '#/new'; await sleep(100);
+    const code = W.document.querySelector('[name=code]').value;
+    fill(W, 'age', 54); fill(W, 'height', 175); fill(W, 'peso', 80);
+    fill(W, 'apache', 22); fill(W, 'sofa', 8); fill(W, 'comorb', 2); fill(W, 'giorniPre', 1);
+    log(submit(W), 'form paziente con profilo di rischio inviato'); await sleep(150);
+    const id = DB().patients[0].id;
+    const T = W.targets(DB().patients[0]);
+    // età 54 →1, APACHE 22 →2, SOFA 8 →1, comorb ≥2 →1, giorni pre ≥1 →1  = 6 → alto
+    log(T && T.nutric.score === 6 && T.nutric.high && T.rf.level === 'basso', 'NUTRIC = 6 (alto), rialimentazione bassa');
+    log(T.kcal[0] === 25 && T.kcal[1] === 30 && T.prot[0] === 1.3 && T.prot[1] === 2, 'target: 25–30 kcal/kg, 1,3–2 g/kg (alto/basso)');
+
+    // ---------- giornata con i dati dell'Excel ----------
+    W.location.hash = `#/p/${id}/d/11`; await sleep(100);
+    for (const [k, v] of Object.entries({ via: 'SNG', kcal: 1185, prot: 56.7, peso: 80, co: 6.5, hb: 10.8, sao2: 97, svo2: 79,
+        uun: 727, diuresi: 2.045, urea_i: 32.7, urea_f: 31.4, creat: 0.36 })) fill(W, k, v);
+    const prev = txt(W, '#preview'), read = txt(W, '#reading');
+    log(prev.includes('1185 kcal'), 'REE Fick = 1185 kcal (come cella F39 dell\'Excel)');
+    // N in = 56,7/6,25 = 9,072; UUN = 727·10·2,045/1000·0,4665 = 6,936; pool = −1,3·0,4665·0,6·80·0,01 = −0,291; out = 6,936+2+2−0,291 = 10,645; NB = −1,573
+    const d11 = W.readDay(W.document.querySelector('form')), c11 = W.derived(DB().patients[0], d11);
+    log(near(c11.nIn, 9.072, 0.001) && near(c11.nUrin, 6.936, 0.01) && near(c11.nPool, -0.291, 0.005) && near(c11.nb, -1.573, 0.01), 'bilancio azotato = ' + c11.nb.toFixed(3) + ' g (atteso −1,573; Excel con costanti diverse: +0,77)');
+    log(prev.includes('-1,6'), 'bilancio azotato mostrato nell\'anteprima');
+    log(near(c11.bunCr, 40.69, 0.02) && near(c11.ucrMmol, 164.3, 0.5), `BUN/Cr = ${c11.bunCr.toFixed(2)} (atteso 40,69); UCR molare = ${c11.ucrMmol.toFixed(1)} (atteso 164,3)`);
+    log(near(c11.do2, 912.5, 1) && near(c11.o2er, 18.6, 0.1) && near(c11.vo2fick, 169.3, 0.1), `DO2 = ${c11.do2.toFixed(0)}, O2ER = ${c11.o2er.toFixed(1)}%, VO2 = ${c11.vo2fick.toFixed(1)}`);
+    log(read.includes('Bilancio azotato') && read.includes('catabolismo normale') && read.includes('Konstantinides'), 'lettura metabolica: bilancio azotato con avvertenza e fonti');
+    log(read.includes('UCR') && read.includes('Paulus'), 'lettura metabolica: UCR con fonte');
+    log(submit(W), 'giornata salvata'); await sleep(150);
+
+    // ---------- Weir con VO2 e VCO2, e calorimetria che ha la precedenza ----------
+    W.location.hash = `#/p/${id}/d/12`; await sleep(100);
+    const prefilled = W.document.querySelector('[name=via]').value === 'SNG' && W.document.querySelector('[name=kcal]').value === '1185';
+    log(prefilled, 'giornata nuova precompilata dalla precedente (via, kcal)');
+    fill(W, 'kcal', 1000); fill(W, 'vo2', 200); fill(W, 'vco2', 170);
+    const c12 = W.derived(DB().patients[0], W.readDay(W.document.querySelector('form')));
+    // Weir = (3,941·200 + 1,106·170)·1,44 = 1405,7 ; RQ = 0,85
+    log(near(c12.refKcal, 1405.7, 0.5) && c12.refLabel.startsWith('Weir') && near(c12.rq, 0.85, 0.001), `Weir = ${c12.refKcal.toFixed(1)} (atteso 1405,7), RQ = ${c12.rq.toFixed(2)}`);
+    log(near(c12.pctRee, 71.1, 0.2), `energia/REE = ${c12.pctRee.toFixed(1)}% (atteso 71,1)`);
+    fill(W, 'ree_ic', 1600);
+    const c12b = W.derived(DB().patients[0], W.readDay(W.document.querySelector('form')));
+    log(c12b.refLabel === 'Calorimetria indiretta' && c12b.refKcal === 1600, 'calorimetria indiretta ha la precedenza sugli altri metodi');
+    fill(W, 'ree_ic', ''); fill(W, 'vo2', ''); fill(W, 'vco2', '');
+    const m12 = txt(W, '#preview');
+    log(m12.includes('mancano'), 'senza dati l\'anteprima dice quali campi mancano per ogni metodo di REE');
+    fill(W, 'vco2', 170);
+    log(txt(W, '#preview').includes('VCO₂ × 8,19') && near(W.derived(DB().patients[0], W.readDay(W.document.querySelector('form'))).refKcal, 170 * 8.19, 0.01), 'VCO2 × 8,19 usato quando c\'è solo VCO2');
+    fill(W, 'prot', 100); fill(W, 'p', 1.8); fill(W, 'nora', 0.3);
+    const r12 = txt(W, '#reading');
+    log(r12.includes('Fosforo 1,8') && W.document.querySelector('details.ins.bad'), 'fosforo < 2,0 mg/dl: segnalazione rossa con rialimentazione');
+    log(r12.includes('Noradrenalina ≥ 0,2'), 'noradrenalina ≥ 0,2 con proteine > 0,4 g/kg: segnalazione');
+    submit(W); await sleep(150);
+
+    // ---------- CRRT: effluente e avvisi ----------
+    W.location.hash = `#/p/${id}/d/13`; await sleep(100);
+    fill(W, 'crrt', 'Sì'); fill(W, 'prot', 100); fill(W, 'diuresi', 0);
+    let rr = txt(W, '#reading');
+    log(rr.includes('senza urea/volume'), 'CRRT senza dati effluente: avviso di bilancio sovrastimato');
+    fill(W, 'eff_urea', 50); fill(W, 'eff_vol', 2);
+    const c13 = W.derived(DB().patients[0], W.readDay(W.document.querySelector('form')));
+    // N in = 16 ; urinario 0 ; +4 ; pool 0 ; effluente = 50·10·2/1000·0,4665 = 0,4665 → NB = 11,53
+    log(near(c13.nEff, 0.4665, 0.001) && near(c13.nb, 11.534, 0.01), `CRRT: perdita effluente = ${c13.nEff.toFixed(3)} g, NB = ${c13.nb.toFixed(2)}`);
+    log(txt(W, '#reading').includes('1,8–2,5') && txt(W, '#reading').includes('nessun incremento numerico'), 'CRRT: protocollo e review a confronto');
+    submit(W); await sleep(150);
+
+    // ---------- profilo con rischio di rialimentazione alto ----------
+    W.location.hash = `#/p/${id}/edit`; await sleep(100);
+    fill(W, 'rf_peso', 'Severo');
+    submit(W); await sleep(150);
+    const T2 = W.targets(DB().patients[0]);
+    log(T2.rf.level === 'severo' && T2.kcal[0] === 10 && T2.prot[0] === 1.2 && !T2.band, 'criterio severo → rischio severo; target 10 kcal/kg e 1,2 g/kg (alto/alto), nessuna banda nei grafici');
+    W.location.hash = `#/p/${id}/edit`; await sleep(100); fill(W, 'rf_peso', 'Assente'); submit(W); await sleep(150);
+
+    // ---------- schede: riepilogo, giornate, grafici ----------
+    W.location.hash = `#/p/${id}`; await sleep(150);
+    log(all(W, '.tile').length === 4 && all(W, '.ring-fg').length >= 1, 'riepilogo: 4 riquadri con anello e andamento');
+    log(all(W, 'details.ins').length >= 3, 'riepilogo: lettura metabolica presente (' + all(W, 'details.ins').length + ' voci)');
+    W.location.hash = `#/p/${id}/giornate`; await sleep(100);
+    log(all(W, 'tbody tr').length === 3, 'giornate: 3 righe in tabella');
+    W.location.hash = `#/p/${id}/grafici`; await sleep(150);
+    const nCh = all(W, '.chart').length, nPt = all(W, 'circle[data-tip]').length;
+    log(nCh >= 10 && nPt >= 20, `grafici: ${nCh} grafici, ${nPt} punti`);
+    all(W, 'circle[data-tip]')[0].dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
+    log(/Giorno \d+ ·/.test(txt(W, '.chart .tip')), 'tocco su un punto: mostra il valore (' + txt(W, '.chart .tip') + ')');
+    log(!/NaN/.test(W.document.querySelector('#view').innerHTML), 'nessun NaN nei grafici');
+
+    // ---------- parametri: costante azotata ----------
+    W.location.hash = '#/settings'; await sleep(100);
+    fill(W, 'n_altre_vie', 3); submit(W); await sleep(100);
+    const c11b = W.derived(DB().patients[0], DB().patients[0].days[11]);
+    log(near(c11b.nb, -2.573, 0.01), `parametro modificato (perdite altre vie 3 g): NB = ${c11b.nb.toFixed(3)} (atteso −2,573)`);
+
+    // ---------- persistenza, duplicati, XSS ----------
+    W.location.hash = '#/'; W.location.reload(); await sleep(400); W = frame.contentWindow;
+    log(W.eval('db').patients[0].days[13].eff_vol === 2 && W.eval('db').settings.n_altre_vie === 3, 'dopo la ricarica dati e parametri ci sono ancora');
+    let alerted = ''; W.alert = m => { alerted = m; };
+    W.location.hash = '#/new'; await sleep(100);
+    W.document.querySelector('[name=code]').value = code.toLowerCase();
+    fill(W, 'age', 40); fill(W, 'height', 160); fill(W, 'peso', 60); submit(W); await sleep(100);
+    log(alerted.includes('già un paziente'), 'codice duplicato rifiutato');
+    W.document.querySelector('[name=code]').value = '<img src=x onerror=alert(1)>'; submit(W); await sleep(150);
+    W.location.hash = '#/'; await sleep(100);
+    log(!W.document.querySelector('#view img'), 'HTML nel codice paziente neutralizzato');
+
+    // ---------- compatibilità con i dati della v0.1 ----------
+    const v1 = { version: 1, lastBackup: null, patients: [{ id: 'old1', code: 'Vecchio-01', sex: 'F', age: 70, height: 160, peso: 60, dx: 'TBI', updated: 5,
+      days: { 1: { via: 'SNG', kcal: 600, prot: 30, peso: 60 } } }] };
+    W.localStorage.setItem('nutrineuro.v1', JSON.stringify(v1)); W.location.reload(); await sleep(400); W = frame.contentWindow;
+    W.location.hash = '#/p/old1'; await sleep(150);
+    log(txt(W, '.bn-t') === 'Vecchio-01' && txt(W, '#view').includes('Proteine'), 'dati della v0.1 (senza impostazioni) si aprono nella v0.2');
+    W.location.hash = '#/p/old1/giornate'; await sleep(100);
+    log(all(W, 'tbody tr').length === 1, 'giornata della v0.1 visibile in tabella');
+
+    // ---------- export CSV ----------
+    let csv = ''; W.saveFile = async (n, t) => { csv = t; return true; };
+    W.exportCsv(); await sleep(100);
+    const rows = csv.replace('﻿', '').split('\r\n');
+    log(rows[0].includes('"bilancio_azotato_g"') && rows[0].includes('"ucr_mmol"') && rows.length === 2, 'CSV con colonne calcolate (' + (rows.length - 1) + ' riga/e)');
+
+    // ---------- v0.5: FASE SUGGERITA, DECISIONE, GIORNATA RAPIDA, CALCOLO AL VOLO ----------
+    const bQ = { sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', updated: Date.now(), apache: 22, sofa: 8, comorb: 2, giorniPre: 1 };
+    const gg = (id, days) => ({ ...bQ, id, code: id, days });
+    const base3 = { fase: 'Transizione verso stabilità', vo2: 200, diuresi: 2, creat: 0.8, grv: 100 };
+    const qf = gg('qf', {
+      1: { ...base3, prot: 30, kcal: 500, uun: 700, urea_i: 40, urea_f: 40, pcr: 200 },
+      2: { ...base3, prot: 50, kcal: 600, uun: 650, urea_i: 40, urea_f: 40, pcr: 160 },
+      3: { ...base3, prot: 70, kcal: 700, uun: 600, urea_i: 38, urea_f: 38, pcr: 120 } });
+    const qu = gg('qu', {
+      1: { fase: 'Instabilità acuta', prot: 40, kcal: 500, vo2: 150, uun: 600, diuresi: 2, urea_i: 35, urea_f: 35, creat: 0.8, pcr: 100, p: 3.5 },
+      2: { fase: 'Transizione verso stabilità', prot: 80, kcal: 900, vo2: 170, uun: 700, diuresi: 2, urea_i: 40, urea_f: 40, creat: 0.8, pcr: 140, p: 3.4 },
+      3: { fase: 'Transizione verso stabilità', prot: 100, kcal: 1300, vo2: 190, uun: 800, diuresi: 2, urea_i: 55, urea_f: 55, creat: 0.8, pcr: 190, p: 1.8 } });
+    const qm = gg('qm', { 5: { prot: 50, kcal: 1000, glic_media: 150 } });
+    DB().patients.push(qf, qu, qm); W.eval('save()');
+    // fase suggerita
+    const vuoto = gg('v', {});
+    log(W.faseSuggerita(vuoto, 1, { nora: 0.5, sofa: 12, mobil: 'Nessuna' }).fase === 0, 'fase suggerita: noradrenalina ≥ 0,2, SOFA ≥ 9, nessuna mobilizzazione → instabilità acuta');
+    log(W.faseSuggerita(vuoto, 1, {}).fase === null, 'fase suggerita: senza dati non propone nulla');
+    const p2 = gg('f2', { 1: { nora: 0.3, sofa: 12, pcr: 200 } });
+    log(W.faseSuggerita(p2, 2, { nora: 0.1, sofa: 10, pcr: 150, mobil: 'Passiva', grv: 100 }).fase === 1, 'fase suggerita: vasopressori in calo, SOFA e PCR in calo, GI ok, mobilizzazione passiva → transizione');
+    const p3 = gg('f3', { 1: { nora: 0, sofa: 3 } });
+    log(W.faseSuggerita(p3, 2, { nora: 0, sofa: 3, mobil: 'Attiva', via: 'PO' }).fase === 2, 'fase suggerita: nessun vasopressore, mobilizzazione attiva, per os → recupero');
+    const p4 = gg('f4', { 1: { fase: 'Transizione verso stabilità', nora: 0.1, sofa: 6 } });
+    log(W.faseSuggerita(p4, 2, { nora: 0.4, sofa: 8, infez: 'Sì' }).fase === 3, 'fase suggerita: dopo una transizione, noradrenalina e SOFA in aumento + nuova infezione → deterioramento');
+    // decisione
+    const dF = W.decisione(qf, 3, qf.days[3]);
+    log(dF.energia.az === 'sali' && dF.proteine.az === 'sali' && dF.energia.testo.includes('80–100%'), `decisione favorevole: energia ${dF.energia.az}, proteine ${dF.proteine.az} (PCR in calo, UCR stabile, BA in miglioramento, GI ok)`);
+    const dU = W.decisione(qu, 3, qu.days[3]);
+    log(dU.energia.az === 'riduci' && dU.energia.tone === 'bad' && dU.proteine.az === 'riduci', `decisione sfavorevole: energia ${dU.energia.az} (fosforo 1,8), proteine ${dU.proteine.az} (UCR sale dopo aumento proteico)`);
+    const gi = { ...qf.days[3], grv: 600 };
+    log(W.decisione(qf, 3, gi).energia.az === 'mantieni' && W.decisione(qf, 3, gi).energia.motivi.some(m => m.t.includes('Intolleranza')), 'decisione: ristagno 600 ml → energia "mantieni, non salire"');
+    const bn = { fase: 'Recupero', prot: 150, uun: 300, diuresi: 2, urea_i: 30, urea_f: 30, creat: 0.8 };
+    log(W.decisione(qf, 4, bn).proteine.az === 'riduci' && W.decisione(qf, 4, bn).proteine.testo.includes('+3'), 'decisione: bilancio azotato > +3 → proteine "riduci" (protocollo)');
+    log(W.decisione(vuoto, 1, {}).mancano.includes('PCR') && W.decisione(vuoto, 1, { pcr: 100 }).mancano.includes('PCR di almeno due giorni') && W.decisione(vuoto, 1, {}).mancano.includes('dati del bilancio azotato'), 'decisione: senza dati indica quali campi inserire');
+
+    // giornata rapida
+    W.location.hash = '#/p/qf/q/4'; await sleep(200);
+    log(all(W, 'details.sec').length === 6 && all(W, '.chipb').length >= 15 && all(W, '.stp').length >= 20 && W.document.body.classList.contains('has-live'), `giornata rapida: ${all(W, 'details.sec').length} sezioni, ${all(W, '.chipb').length} pulsanti di scelta, ${all(W, '.stp').length} più/meno, barra dei risultati`);
+    log(all(W, '#fasebox .fase').length === 1 && all(W, '#decbox .dec').length === 2 && /^\d|^~/.test(txt(W, '#lm0')), 'giornata rapida: fase suggerita, decisione energia+proteine e REE nella barra (' + txt(W, '#lm0') + ' kcal)');
+    const click = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
+    const val = k => W.document.querySelector(`[name="${k}"]`).value;
+    click(W.document.querySelector('.stp[data-k=kcal][data-d="1"]'));  log(val('kcal') === '750', 'più/meno: kcal 700 → 750 (passo 50)');
+    click(W.document.querySelector('.stp[data-k=prot][data-d="-1"]')); log(val('prot') === '65', 'più/meno: proteine 70 → 65 (passo 5)');
+    click(W.document.querySelector('.stp[data-k=uun][data-d="1"]'));   log(val('uun') === '600', 'più/meno: campo vuoto con il valore di ieri come suggerimento → il primo tocco lo riprende (600)');
+    click(W.document.querySelector('.chipb[data-k=via][data-v="PEG/PEJ"]')); const vp = val('via');
+    click(W.document.querySelector('.chipb[data-k=via][data-v="PEG/PEJ"]'));
+    log(vp === 'PEG/PEJ' && val('via') === '', 'pulsanti di scelta: un tocco seleziona, il secondo deseleziona');
+    log(txt(W, '#lm3') !== '–', 'barra dei risultati: proteine g/kg aggiornate (' + txt(W, '#lm3') + ')');
+    const ba = all(W, '.fase [data-act=applyFase]')[0];
+    if (ba) { click(ba); log(val('fase') === ba.dataset.f, 'assistente di fase: "Usa questa fase" imposta la fase'); } else log(val('fase') !== '', 'assistente di fase: fase già impostata');
+    const dq = W.document.documentElement; log(dq.scrollWidth <= W.innerWidth, `larghezza giornata rapida: ${dq.scrollWidth}px <= ${W.innerWidth}px`);
+    // salvataggio: i campi non mostrati nella rapida non si perdono, quelli svuotati si tolgono
+    W.location.hash = '#/p/qm/q/5'; await sleep(150);
+    fill(W, 'prot', 60); fill(W, 'kcal', ''); submit(W); await sleep(150);
+    const d5 = DB().patients.find(p => p.id === 'qm').days[5];
+    log(d5.prot === 60 && d5.glic_media === 150 && !('kcal' in d5), 'salvataggio dalla rapida: proteine aggiornate, glicemia (non mostrata) conservata, energia svuotata tolta');
+    log(location.hash === '' || W.location.hash === '#/p/qm', 'salvataggio dalla rapida: porta al riepilogo (' + W.location.hash + ')');
+    // spostarsi tra giornate salva quanto scritto, ma non crea giornate vuote
+    W.location.hash = '#/p/qm/q/20'; await sleep(150);
+    fill(W, 'prot', 33); click(W.document.querySelectorAll('.dayhead .pill')[W.document.querySelectorAll('.dayhead .pill').length - 1]); await sleep(150);
+    log(DB().patients.find(p => p.id === 'qm').days[20] && DB().patients.find(p => p.id === 'qm').days[20].prot === 33 && W.location.hash === '#/p/qm/q/21', 'giorno successivo: salva la giornata modificata e si sposta');
+    click(W.document.querySelectorAll('.dayhead .pill')[0]); await sleep(150);
+    log(!DB().patients.find(p => p.id === 'qm').days[21] && W.location.hash === '#/p/qm/q/20', 'giorno precedente: una giornata solo sfogliata (non toccata) non viene creata');
+    W.location.hash = '#/p/qm/q/20'; await sleep(100);
+    click(W.document.querySelectorAll('.seg button')[1]); await sleep(150);
+    log(W.location.hash === '#/p/qm/d/20' && !!W.document.querySelector('form[data-mode=d]'), 'passaggio Rapida → Completa sulla stessa giornata');
+    // riepilogo con la decisione
+    W.location.hash = '#/p/qf'; await sleep(150);
+    log(txt(W, '#view').includes('Decisione di oggi') && all(W, '.deccard .dec').length === 2, 'riepilogo: card "Decisione di oggi" con energia e proteine');
+    // home e calcolo rapido
+    W.location.hash = '#/'; await sleep(100);
+    log(txt(W, '#view').includes('Calcolo rapido'), 'home: pulsante "Calcolo rapido"');
+    const nPaz = DB().patients.length;
+    W.location.hash = '#/calc'; await sleep(200);
+    fill(W, 'c_peso', 80); fill(W, 'c_height', 175);
+    for (const [k, v] of Object.entries({ prot: 56.7, uun: 727, diuresi: 2.045, urea_i: 32.7, urea_f: 31.4, creat: 0.36, vo2: 200, vco2: 170, kcal: 1000 })) fill(W, k, v);
+    log(txt(W, '#lm4') === '-1,6' && txt(W, '#preview').includes('Azoto introdotto') && txt(W, '#lm0').includes('1.406') === false && /^1406|^1\.?406/.test(txt(W, '#lm0').replace(/\s/g, '')) , `calcolo rapido: BA ${txt(W, '#lm4')} g N (atteso -1,6) e REE Weir ${txt(W, '#lm0')} kcal (atteso 1406) senza paziente`);
+    log(DB().patients.length === nPaz && !W.document.querySelector('.livebar .btn'), 'calcolo rapido: nulla viene salvato e non c\'è il tasto Salva');
+    const dc = W.document.documentElement; log(dc.scrollWidth <= W.innerWidth, `larghezza calcolo rapido: ${dc.scrollWidth}px <= ${W.innerWidth}px`);
+    click(W.document.querySelector('[data-act=calcReset]')); await sleep(150);
+    log(W.document.querySelector('[name=prot]').value === '', 'calcolo rapido: "Azzera" svuota i campi');
+    DB().patients = DB().patients.filter(p => !['qf', 'qu', 'qm'].includes(p.id)); W.eval('save()');
+
+    // ---------- NAVIGAZIONE (v0.6) ----------
+    const nvp = { sex: 'F', age: 66, height: 162, peso: 64, dx: 'Emorragia subaracnoidea', updated: Date.now(), id: 'nv', code: 'nv', days: {
+      1: { fase: 'Instabilità acuta', prot: 40, kcal: 500, pcr: 180, vo2: 150 }, 2: { fase: 'Instabilità acuta', prot: 50, kcal: 700, pcr: 160, vo2: 155 } } };
+    DB().patients.push(nvp); W.eval('save()');
+    W.location.hash = '#/p/nv'; await sleep(200);
+    log(txt(W, '#title') === 'Oggi' && all(W, '.banner .av').length === 1 && txt(W, '.bn-t') === 'nv' && all(W, '.bnav a').length === 5 && all(W, '.fab').length === 1 && W.document.body.classList.contains('has-nav'), 'navigazione: titolo "Oggi", banner con avatar, barra inferiore a 5 voci e pulsante +');
+    log(txt(W, '#view').includes('Da guardare oggi') && txt(W, '#view').includes('Decisione di oggi'), 'riepilogo: "Decisione di oggi" e "Da guardare oggi"');
+    const clk = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
+    clk(W.document.querySelector('.fab')); await sleep(200);
+    log(W.location.hash === '#/p/nv/q/3' && !!W.document.querySelector('form[data-mode=q]') && !W.document.querySelector('.bnav') && W.document.body.classList.contains('has-live') && !W.document.body.classList.contains('has-nav'), 'pulsante +: apre direttamente la giornata 3 in versione rapida; nella giornata la barra inferiore lascia il posto alla barra dei risultati');
+    W.prompt = () => '7'; fill(W, 'prot', 44);
+    clk(W.document.querySelector('.dayno')); await sleep(200);
+    log(W.location.hash === '#/p/nv/q/7' && DB().patients.find(p => p.id === 'nv').days[3] && DB().patients.find(p => p.id === 'nv').days[3].prot === 44, 'numero di giornata cliccabile: salta alla giornata 7 e salva prima quanto scritto nella 3');
+    W.location.hash = '#/p/nv/grafici'; await sleep(200);
+    log(txt(W, '#title') === 'Andamento' && txt(W, '.seg a.on') === 'Grafici' && txt(W, '.bnav a.on').includes('Andamento') && all(W, 'path.area').length >= 1, `grafici: selettore su "Grafici", barra su "Andamento", ${all(W, 'path.area').length} grafici con area sfumata`);
+    clk(W.document.querySelectorAll('.bnav a')[2]); await sleep(150);
+    log(W.location.hash === '#/p/nv/giornate' && txt(W, '#title') === 'Giornate', 'barra inferiore: "Giornate" apre l\'elenco');
+    W.location.hash = '#/'; await sleep(150);
+    log(all(W, '.hero').length === 1 && all(W, '.pt .av').length >= 1 && all(W, '.pt .dotst').length >= 1 && !W.document.querySelector('.bnav') && txt(W, '#view').includes('Calcolo rapido'), 'home: hero con "Nuovo paziente" e "Calcolo rapido", schede paziente con avatar e stato');
+    DB().patients = DB().patients.filter(p => p.id !== 'nv'); W.eval('save()');
+
+    // ---------- STIMA GUIDATA DI VCO2 / VO2 DAL VENTILATORE ----------
+    const pg = { sex: 'M', age: 54, height: 175, peso: 80, days: {} };
+    const dv = { vent_vt: 450, vent_fr: 16, vent_etco2: 35, vent_paco2: 40, vent_dead: 50 };
+    const gd = W.derived(pg, dv);
+    // peso ideale 70,57 kg → spazio morto 155,25 + 50 = 205,25 ml; VA = 16·244,75/1000·(1−0,125) = 3,4265 L/min; VCO2 = 40·3,4265/0,863 = 158,8; VO2 = 158,8/0,85 = 186,8; REE = 1313
+    log(near(gd.guid.vdTot, 205.25, 0.05) && near(gd.guid.fA, 0.125, 0.0001) && near(gd.guid.va, 3.4265, 0.002) && near(gd.guid.vco2, 158.8, 0.4), `stima guidata: spazio morto ${gd.guid.vdTot.toFixed(1)} ml, VA ${gd.guid.va.toFixed(3)} L/min, VCO₂ ${gd.guid.vco2.toFixed(1)} ml/min (attesa 158,8)`);
+    log(near(gd.guid.vo2, 186.8, 0.5) && near(gd.guid.ree, 1313, 3), `stima guidata: VO₂ da VCO₂/RQ 0,85 = ${gd.guid.vo2.toFixed(1)} ml/min, REE Weir = ${gd.guid.ree.toFixed(0)} kcal (atteso 1313)`);
+    log(!gd.refMeasured && gd.refLabel.startsWith('Stima guidata') && near(gd.refKcal, gd.guid.ree, 0.01), 'stima guidata: usata come riferimento ma NON conta come misura (' + gd.refLabel + ')');
+    const gf = W.derived(pg, { ...dv, co: 6.5, hb: 10.8, sao2: 97, svo2: 79 });
+    log(gf.guid.vo2Fick && near(gf.guid.vo2, 169.3, 0.2) && near(gf.guid.ree, 1213.6, 3) && gf.refMeasured && gf.refLabel.startsWith('Fick'), `con Fick: VO₂ = ${gf.guid.vo2.toFixed(1)} ml/min (da Fick), REE guidato ${gf.guid.ree.toFixed(0)}; il Fick misurato ha la precedenza come riferimento`);
+    const gn = W.derived(pg, { vent_vt: 450, vent_fr: 16, vent_etco2: 35 });
+    log(gn.guid.fA === null && near(gn.guid.vco2, 158.8, 0.5), `senza PaCO₂ (e con il filtro HME predefinito di 50 ml): spazio morto alveolare non stimabile, EtCO₂ al suo posto → VCO₂ ${gn.guid.vco2.toFixed(1)} (attesa 158,8)`);
+    const gm = W.derived(pg, { vent_vt: 450, vent_fr: 16 });
+    log(gm.guid === null && gm.ree.find(r => r.m.startsWith('Stima guidata')).miss.includes('EtCO₂'), 'stima guidata: senza EtCO₂ dice cosa manca');
+    log(W.derived(pg, { vent_vt: 450, vent_fr: 16, vent_etco2: 35, rq_ass: 0.9 }).guid.rq === 0.9 && W.derived(pg, { vent_vt: 100, vent_fr: 16, vent_etco2: 35, vent_dead: 100 }).guid === null, 'stima guidata: RQ assunto modificabile; volume corrente inferiore allo spazio morto → nessuna stima');
+    const insG = W.insights(gg('gp', {}), 1, dv);
+    log(insG.some(x => x.t.startsWith('REE da stima guidata') && x.tone === 'warn' && x.x.includes('511')), 'lettura: avviso di bassa affidabilità con il dato di DREAM-VCO2');
+    const gq = gg('gq', { 1: { prot: 50, kcal: 1000 } });
+    DB().patients.push(gq); W.eval('save()');
+    W.location.hash = '#/p/gq/q/2'; await sleep(200);
+    log(!!W.document.querySelector('[name=vent_vt]') && !!W.document.querySelector('#vcobox') && all(W, 'details.sub').length >= 5 && !W.document.querySelector('#q_ree [name=vo2]') , 'giornata rapida: sezione REE guidata dal ventilatore (Vt, FR, EtCO₂, PaCO₂); VO₂/VCO₂ diretti solo in un blocco a scomparsa');
+    for (const [k, v] of Object.entries(dv)) fill(W, k, v);
+    log(txt(W, '#vcobox').includes('Ventilazione minuto') && txt(W, '#vcobox').includes('REE (Weir)') && txt(W, '#lm0') === '~1313', `giornata rapida: passo per passo e REE nella barra (${txt(W, '#lm0')})`);
+    log(txt(W, '#preview').includes('Stima guidata'), 'giornata rapida: la stima guidata compare tra i metodi del REE');
+    DB().patients = DB().patients.filter(p => p.id !== 'gq'); W.eval('save()');
+
+    // ---------- FILTRO HME PREDEFINITO E UREA URINARIA TOTALE 24 h ----------
+    const base0 = { vent_vt: 450, vent_fr: 16, vent_etco2: 35, vent_paco2: 40 };
+    const h0 = W.derived(pg, base0);
+    log(h0.guid.dead === 50 && near(h0.guid.vdTot, 205.25, 0.05) && near(h0.guid.vco2, 158.8, 0.4), `filtro HME: senza inserirlo si applica il predefinito di 50 ml (spazio morto ${h0.guid.vdTot.toFixed(1)} ml)`);
+    DB().settings.vd_hme = 80; const h1 = W.derived(pg, base0); delete DB().settings.vd_hme;
+    log(h1.guid.dead === 80 && near(h1.guid.vdTot, 235.25, 0.05) && h1.guid.vco2 < h0.guid.vco2, `filtro HME: il valore dei Parametri (80 ml) cambia il calcolo (VCO₂ ${h1.guid.vco2.toFixed(1)} < ${h0.guid.vco2.toFixed(1)})`);
+    log(W.derived(pg, { ...base0, vent_dead: 100 }).guid.dead === 100, 'filtro HME: il valore inserito nella giornata ha la precedenza sul predefinito');
+    const pu = { sex: 'M', age: 54, height: 175, peso: 80, days: {} };
+    const u0 = W.derived(pu, { prot: 56.7, uun: 727, diuresi: 2.045, urea_i: 32.7, urea_f: 31.4 });
+    const u1 = W.derived(pu, { prot: 56.7, uun_tot: 14.868, urea_i: 32.7, urea_f: 31.4 });
+    log(near(u0.nb, u1.nb, 0.01) && near(u1.nb, -1.572, 0.01) && u1.ureaChk === null, `urea urinaria totale 24 h (14,87 g) dà lo stesso bilancio azotato di concentrazione × diuresi: ${u1.nb.toFixed(3)} g (atteso −1,572)`);
+    const u2 = W.derived(pu, { prot: 56.7, uun: 727, diuresi: 2.045, uun_tot: 12, urea_i: 32.7, urea_f: 31.4 });
+    log(near(u2.nUrin, 12 * 0.4665, 0.01) && near(u2.ureaChk.diff, 23.9, 0.2), `se ci sono entrambe vale il totale del lab (N ${u2.nUrin.toFixed(2)} g) e si calcola lo scarto con conc × diuresi (${u2.ureaChk.diff.toFixed(1)}%)`);
+    log(!W.insights(gg('gp2', {}), 1, { prot: 50, urea_i: 30, urea_f: 30, uun_tot: 10 }).some(x => x.t.startsWith('Per calcolare il bilancio azotato mancano')), 'lettura: con il solo totale 24 h il bilancio azotato è calcolabile (nessun avviso di dati mancanti)');
+    const gu = gg('gu', { 1: { prot: 50, kcal: 1000 } });
+    DB().patients.push(gu); W.eval('save()');
+    W.location.hash = '#/p/gu/q/2'; await sleep(200);
+    log(!!W.document.querySelector('[name=uun_tot]') && W.document.querySelector('[name=vent_dead]').placeholder === '50', 'giornata rapida: campo "urea urinaria totale 24 h" e filtro HME con il predefinito (50) già indicato');
+    for (const [k, v] of Object.entries({ prot: 56.7, uun_tot: 14.868, urea_i: 32.7, urea_f: 31.4, peso: 80 })) fill(W, k, v);
+    log(txt(W, '#lm4') === '-1,6' && !txt(W, '#preview').includes('Controllo urea urinaria'), `giornata rapida: solo il totale 24 h → bilancio ${txt(W, '#lm4')} g N, nessun avviso`);
+    fill(W, 'uun', 500); fill(W, 'diuresi', 2);
+    log(txt(W, '#preview').includes('Controllo urea urinaria') && txt(W, '#preview').includes('da urea totale 24 h'), 'giornata rapida: concentrazione × diuresi non coerente con il totale del lab → avviso di controllo');
+    DB().patients = DB().patients.filter(p => p.id !== 'gu'); W.eval('save()');
+
+    // ---------- CALORIMETRIA ED ECOGRAFIA (protocollo di misura) ----------
+    const bM = { sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', updated: Date.now() };
+    const ecoDay = (rf, vi, csa, extra) => Object.assign({ eco_dist: 20, eco_edema: '0',
+      ed_rf1: rf[0][0], ed_rf2: rf[0][1], ed_rf3: rf[0][2], ed_vi1: vi[0][0], ed_vi2: vi[0][1], ed_vi3: vi[0][2], ed_csa1: csa[0][0], ed_csa2: csa[0][1], ed_csa3: csa[0][2],
+      es_rf1: rf[1][0], es_rf2: rf[1][1], es_rf3: rf[1][2], es_vi1: vi[1][0], es_vi2: vi[1][1], es_vi3: vi[1][2], es_csa1: csa[1][0], es_csa2: csa[1][1], es_csa3: csa[1][2] }, extra || {});
+    const mis = { ...bM, id: 'mis1', code: 'mis1', days: {
+      3: ecoDay([[10.2, 10.4, 10.0], [10, 10, 10]], [[12.0, 12.3, 11.7], [12, 12, 12]], [[3.0, 3.1, 2.9], [3, 3, 3]], { ree_ic: 1500, vo2: 200, vco2: 170, kcal: 1000, gluc: 100, citr: 500, propofol: 100 }),
+      12: ecoDay([[9.0, 9.1, 8.9], [9, 9, 9]], [[10.2, 10.1, 10.3], [10, 10, 10]], [[2.5, 2.6, 2.4], [2.5, 2.5, 2.5]], {}) } };
+    DB().patients.push(mis); W.eval('save()');
+    const m3 = W.derived(DB().patients[DB().patients.length - 1], mis.days[3]);
+    log(near(m3.eco.d.qmlt, 22.2, 0.01) && near(m3.eco.s.qmlt, 22.0, 0.01) && near(m3.qmlt, 22.1, 0.01) && near(m3.csa, 3.0, 0.01) && near(m3.rfMm, 10.1, 0.01), `ecografia: QMLT dx 22,2 / sx 22,0 / media ${m3.qmlt.toFixed(2)}; area RF ${m3.csa.toFixed(2)}; spessore RF ${m3.rfMm.toFixed(2)}`);
+    log(near(m3.ecoCv, 3.33, 0.05), `ecografia: variabilità massima tra le 3 immagini = ${m3.ecoCv.toFixed(2)}% (attesa 3,33)`);
+    // energia totale = 1000 + propofol 100·1,1 + glucosio 100·3,4 + citrato 500·0,59 = 1745
+    log(near(m3.kcalTot, 1745, 0.01) && near(m3.kcalNonNutr, 745, 0.01), `energia totale con propofol, glucosio e citrato = ${m3.kcalTot} kcal (attesa 1745)`);
+    const insM = W.insights(DB().patients[DB().patients.length - 1], 3, mis.days[3]);
+    log(insM.some(x => x.t.startsWith('Ecografia: QMLT 22,1') && x.tone === 'warn' && x.x.includes('soglia −2 DS')), 'ecografia: area e spessore RF sotto −2 DS (uomo) segnalati; QMLT senza soglia validata');
+    log(insM.some(x => x.t.startsWith('REE da VCO₂ × 8,19') && x.tone === 'info' && x.x.includes('511')), 'calorimetria: confronto VCO₂×8,19 con REE misurato (DREAM-VCO2)');
+    log(insM.some(x => x.t === 'Come usare il REE misurato' && x.src.includes('duan21')), 'calorimetria: "Come usare il REE misurato" con la meta-analisi');
+    const qc = W.insights(DB().patients[DB().patients.length - 1], 3, { ree_ic: 1500, vo2: 200, vco2: 120, cal_fio2: 80, cal_peep: 14, cal_pic: 24, cal_steady: 'No', cal_pre: 'No' });
+    log(qc.some(x => x.t.startsWith('RQ 0,60 fuori')) && qc.some(x => x.t.startsWith('FiO₂ 80% con PEEP 14')) && qc.some(x => x.t.startsWith('PIC 24') && x.tone === 'bad') && qc.some(x => x.t === 'Steady state non raggiunto') && qc.some(x => x.t.includes('condizioni pre-misura')), 'calorimetria: RQ, FiO₂/PEEP, PIC, steady state e condizioni pre-misura segnalati');
+    const solo = W.insights(DB().patients[DB().patients.length - 1], 3, { vco2: 200 });
+    log(solo.some(x => x.t.startsWith('REE da VCO₂ × 8,19') && x.tone === 'warn'), 'calorimetria: con la sola VCO₂ come riferimento l\'avviso è di livello "attenzione"');
+    const trM = W.trendAdvice(DB().patients[DB().patients.length - 1]);
+    const muscolo = trM.find(x => x.t.startsWith('Muscolo del quadricipite'));
+    // QMLT 22,1 → 19,1 (−13,6%); area RF 3,0 → 2,5 (−16,7%); variabilità ~3–4%: la perdita supera l'errore
+    log(muscolo && muscolo.tone === 'warn' && muscolo.t.includes('−13,6') === false && /QMLT 22,1 → 19,1 \(-13,6%\)/.test(muscolo.t) && /area RF 3,00 → 2,50 \(-16,7%\)/.test(muscolo.t), 'tendenza ecografica: ' + (muscolo && muscolo.t));
+    log(muscolo && muscolo.src.includes('deana24') && muscolo.adv.includes('infiammazione'), 'tendenza ecografica: consiglio con fonti e invito a valutare infiammazione/UCR');
+    W.location.hash = '#/p/mis1/misure'; await sleep(150);
+    log(all(W, '.bnav a').length === 5 && txt(W, '.bnav a.on').includes('Misure'), 'scheda Misure: barra inferiore, attiva "Misure"');
+    log(all(W, 'tbody tr').length === 7 && all(W, '.chart').length >= 3 && all(W, 'details.sec').length === 2 && !/NaN|undefined/.test(txt(W, '#view')), `scheda Misure: calendario (${all(W, 'tbody tr').length} righe), ${all(W, '.chart').length} grafici muscolari, 2 procedure, senza NaN`);
+    log(txt(W, '#view').includes('da eseguire nei giorni 6–8') && txt(W, '#view').includes('−13,6%') || txt(W, '#view').includes('-13,6%'), 'scheda Misure: finestre mancanti indicate e Δ QMLT visibile');
+    const dm = W.document.documentElement; log(dm.scrollWidth <= W.innerWidth, `larghezza scheda Misure: ${dm.scrollWidth}px <= ${W.innerWidth}px`);
+    W.location.hash = '#/p/mis1/d/12'; await sleep(150);
+    const fm = W.document.querySelector('form'); log(!!fm.elements['ed_rf1'] && !!fm.elements['es_csa3'] && all(W, '.grid3').length === 6 && !!fm.elements['cal_steady'] && !!fm.elements['gluc'], 'form giornata: griglia ecografica (6 righe da 3), campi calorimetria, glucosio e citrato');
+    log(txt(W, '#reading').includes('Ecografia: QMLT 19,1'), 'form giornata: lettura ecografica aggiornata');
+    DB().patients = DB().patients.filter(p => p.id !== 'mis1'); W.eval('save()');
+
+    // ---------- TENDENZE: tre scenari costruiti a tavolino ----------
+    const base = { sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', updated: Date.now(), apache: 22, sofa: 8, comorb: 2, giorniPre: 1 };
+    const mk = (id, giorni) => ({ ...base, id, code: id, days: giorni });
+    // 1) favorevole: BA da −5,7 a +1,6 (migliora), BUN/Cr 23,3→22,2 (stabile), PCR 200→120 (cala)
+    const fav = mk('tr1', {
+      1: { fase: 'Transizione verso stabilità', prot: 30, uun: 700, diuresi: 2, urea_i: 40, urea_f: 40, creat: 0.8, pcr: 200 },
+      2: { fase: 'Transizione verso stabilità', prot: 50, uun: 650, diuresi: 2, urea_i: 40, urea_f: 40, creat: 0.8, pcr: 160 },
+      3: { fase: 'Transizione verso stabilità', prot: 70, uun: 600, diuresi: 2, urea_i: 38, urea_f: 38, creat: 0.8, pcr: 120 } });
+    // 2) sfavorevole: proteine 0,5→1,25 g/kg, UCR sale (20→32), PCR sale (100→190), fosforo 3,4→1,8, IGF-1 sale, REE sale, insulina e kcal salgono
+    const sfav = mk('tr2', {
+      1: { fase: 'Instabilità acuta', prot: 40, kcal: 500, ins: 20, vo2: 150, igf1: 20, urea_i: 35, urea_f: 35, creat: 0.8, pcr: 100, p: 3.5, uun: 600, diuresi: 2 },
+      2: { fase: 'Transizione verso stabilità', prot: 80, kcal: 900, ins: 30, vo2: 170, igf1: 28, urea_i: 40, urea_f: 40, creat: 0.8, pcr: 140, p: 3.4, uun: 700, diuresi: 2 },
+      3: { fase: 'Transizione verso stabilità', prot: 100, kcal: 1300, ins: 40, vo2: 190, igf1: 35, urea_i: 55, urea_f: 55, creat: 0.8, pcr: 190, p: 1.8, uun: 800, diuresi: 2 } });
+    // 3) UCR in aumento nei primi giorni, proteine ferme
+    const prec = mk('tr3', { 1: { prot: 80, urea_i: 35, urea_f: 35, creat: 0.8 }, 2: { prot: 80, urea_i: 45, urea_f: 45, creat: 0.8 } });
+    DB().patients.push(fav, sfav, prec); W.eval('save()');
+    const tit = a => a.map(x => x.t).join(' | ');
+    const A1 = W.trendAdvice(fav), A2 = W.trendAdvice(sfav), A3 = W.trendAdvice(prec);
+    const q1 = A1.find(x => x.quadro), q2 = A2.find(x => x.quadro);
+    log(q1 && q1.tone === 'ok' && q1.t.includes('favorevole'), 'scenario 1: quadro d\'insieme favorevole (' + (q1 && q1.t) + ')');
+    log(A1.some(x => x.t.startsWith('Bilancio azotato in miglioramento')) && A1.some(x => x.t.startsWith('PCR in calo')) && A1.some(x => x.t.startsWith('UCR stabile')), 'scenario 1: BA migliora, PCR cala, UCR stabile');
+    log(q2 && q2.tone === 'bad' && q2.t.includes('resistenza anabolica'), 'scenario 2: quadro d\'insieme sfavorevole (' + (q2 && q2.t) + ')');
+    log(A2.some(x => x.t.startsWith('Ipofosfatemia da rialimentazione') && x.tone === 'bad'), 'scenario 2: calo del fosforo 3,4→1,8 = ipofosfatemia da rialimentazione');
+    log(A2.some(x => x.t.startsWith('UCR in aumento dopo un aumento delle proteine')), 'scenario 2: UCR sale dopo aumento delle proteine');
+    log(A2.some(x => x.t.startsWith('PCR in aumento')) && A2.some(x => x.t.startsWith('IGF-1 in risalita')) && A2.some(x => x.t.startsWith('REE misurato in aumento')), 'scenario 2: PCR sale, IGF-1 risale, REE sale');
+    log(A2.some(x => x.t.startsWith('Fabbisogno insulinico in aumento')), 'scenario 2: insulina e apporto in aumento');
+    log(A3.some(x => x.t.startsWith('UCR in aumento nei primi giorni') && x.tone === 'info'), 'scenario 3: UCR in aumento precoce = andamento atteso (info)');
+    log(!A3.some(x => x.quadro), 'scenario 3: un solo indicatore, nessun quadro d\'insieme');
+    log(A2.every(x => x.adv && x.why && x.ev && x.f && x.src.length && x.src.every(k => W.eval('REFS')[k])), 'ogni consiglio ha: cosa fare, perché, evidenza, forza e fonti esistenti');
+    log(W.trendAdvice(mk('x', { 1: { prot: 50 } })).length === 0, 'con una sola giornata nessun consiglio di tendenza');
+    // tendenza: soglia di "stabile" e finestra
+    log(W.tendenza([[1, 100], [2, 105]]).dir === 0 && W.tendenza([[1, 100], [2, 120]]).dir === 1 && W.tendenza([[1, 100], [2, 80]]).dir === -1, 'tendenza: ±10% = stabile, +20% sale, −20% scende');
+    W.location.hash = '#/p/tr2/tendenze'; await sleep(150);
+    log(all(W, '.bnav a').length === 5 && all(W, '.bnav a.on').length === 1 && txt(W, '.bnav a.on').includes('Andamento') && txt(W, '.seg a.on') === 'Tendenze e consigli', 'scheda Andamento: barra inferiore a 5 voci, attiva "Andamento", selettore su Tendenze');
+    log(all(W, 'tbody tr').length >= 8 && all(W, 'details.ins').length >= 8 && !/NaN|undefined/.test(txt(W, '#view')), 'scheda Tendenze: tabella (' + all(W, 'tbody tr').length + ' righe) e ' + all(W, 'details.ins').length + ' consigli, senza NaN');
+    log(txt(W, '#view').includes('Cosa fare') && txt(W, '#view').includes('Perché'), 'consigli con "Cosa fare" e "Perché"');
+    const dd = W.document.documentElement; log(dd.scrollWidth <= W.innerWidth, `larghezza scheda Tendenze: ${dd.scrollWidth}px <= ${W.innerWidth}px`);
+    W.location.hash = '#/p/tr1'; await sleep(150);
+    log(txt(W, '#view').includes('Quadro d\'insieme: risposta metabolica favorevole'), 'riepilogo mostra il quadro d\'insieme delle tendenze');
+    W.location.hash = '#/p/tr3/tendenze'; await sleep(100);
+    log(!/NaN|undefined/.test(txt(W, '#view')), 'scenario con pochi dati: nessun NaN');
+    DB().patients = DB().patients.filter(p => !['tr1', 'tr2', 'tr3'].includes(p.id)); W.eval('save()');
+
+    // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------
+    W.localStorage.setItem('nutrineuro.v1', JSON.stringify({ version: 2, lastBackup: null, settings: {}, patients: [window.demoPatient] }));
+    W.location.reload(); await sleep(400); W = frame.contentWindow;
+    for (const [nome, h] of [['home', '#/'], ['riepilogo', '#/p/demo1'], ['giornate', '#/p/demo1/giornate'], ['grafici', '#/p/demo1/grafici'],
+         ['profilo', '#/p/demo1/profilo'], ['modifica', '#/p/demo1/edit'], ['giornata', '#/p/demo1/d/7'], ['parametri', '#/settings']]) {
+      W.location.hash = h; await sleep(150);
+      const de = W.document.documentElement;
+      log(de.scrollWidth <= W.innerWidth, `larghezza ${nome}: ${de.scrollWidth}px <= ${W.innerWidth}px`);
+      log(!/NaN|undefined/.test(W.document.querySelector('#view').textContent), `nessun "NaN/undefined" nella vista ${nome}`);
+    }
+    const reg = await W.navigator.serviceWorker.getRegistration();
+    log(!!reg, 'service worker registrato (uso offline)');
+  } catch (e) { log(false, 'ERRORE: ' + e.stack); }
+  const nOk = (out.textContent.match(/^OK   /gm) || []).length, nKo = (out.textContent.match(/^FAIL /gm) || []).length;
+  out.textContent += `\nRIEPILOGO: ${nOk} ok, ${nKo} fail\nFINE`;
+}
+// Paziente dimostrativo FITTIZIO per i controlli di layout e gli screenshot
+window.demoPatient = { id: 'demo1', code: 'Vega-23', sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', updated: Date.now(),
+  apache: 22, sofa: 8, comorb: 2, giorniPre: 1, rf_peso: 'Assente', days: (() => {
+    const d = {}, kcal = [0, 500, 800, 1100, 1400, 1600, 1750, 1800, 1850, 1900], prot = [0, 20, 40, 70, 95, 104, 110, 112, 115, 118];
+    for (let i = 0; i < 10; i++) d[i + 1] = { fase: i < 3 ? 'Instabilità acuta' : i < 6 ? 'Transizione verso stabilità' : 'Recupero', via: i ? 'SNG' : 'Digiuno',
+      kcal: kcal[i], prot: prot[i], peso: +(80 - i * 0.3).toFixed(1), propofol: i < 4 ? 400 : 0, nora: i < 3 ? +(0.3 - i * 0.1).toFixed(2) : 0,
+      vo2: 150 + i * 6, vco2: 125 + i * 5, uun: 500 + i * 40, diuresi: 2, urea_i: 30 + i, urea_f: 31 + i * 1.5, creat: +(0.8 - i * 0.03).toFixed(2),
+      pcr: 180 - i * 15, igf1: 40 + i * 6, alb: +(2.4 + i * 0.05).toFixed(2), p: i < 4 ? +(1.9 + i * 0.3).toFixed(1) : 3.0, k: +(3.8 + (i % 3) * 0.2).toFixed(1), mg: 1.8,
+      glic_media: 170 - i * 4, glic_max: 210 - i * 5, ins: 40 - i * 3, grv: i === 2 ? 520 : 100, diarrea: i === 7 ? 4 : 1 };
+    return d; })() };
+frame.addEventListener('load', () => { if (!window.started) { window.started = true; run(); } });
+</script>
+</body></html>

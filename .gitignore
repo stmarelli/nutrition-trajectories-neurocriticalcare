@@ -1,0 +1,4 @@
+# File di sistema e temporanei
+.DS_Store
+*.log
+~$*
