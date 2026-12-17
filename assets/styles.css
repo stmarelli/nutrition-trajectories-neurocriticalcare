@@ -190,6 +190,9 @@ ol.steps{margin:8px 0;padding-left:20px;font-size:.88rem} .steps li{margin:7px 0
 .rph{border-left:5px solid var(--line2);padding:4px 0 4px 12px;margin:12px 0} .rph.p0{border-color:var(--ph0)} .rph.p1{border-color:var(--ph1)} .rph.p2{border-color:var(--ph2)} .rph.p3{border-color:var(--ev)}
 .rph b{font-family:var(--f-head);font-size:1.02rem} .rph p{margin:4px 0;font-size:.88rem} .rph dl{margin:4px 0 0} .rph dt{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:6px} .rph dd{margin:1px 0 0;font-size:.88rem}
 .rsez{scroll-margin-top:76px}
+.lppgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:10px 0}
+.lppfig{margin:0;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px} .lppfig svg{width:100%;max-width:150px;display:block;margin:0 auto 6px} .lppfig figcaption{font-size:.84rem} .lppfig p{margin:4px 0 0;color:var(--ink2);font-size:.8rem;line-height:1.4}
+@media (min-width:880px){.lppgrid{grid-template-columns:repeat(3,1fr)}}
 .gate-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 4px} .gate-cols{display:grid;gap:0 24px;margin-top:6px} .gh{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:8px}
 .tj .hit{fill:transparent;cursor:pointer} .tj .hit:hover{fill:rgba(42,118,185,.08)} .tj .sel{fill:none;stroke:var(--brand);stroke-width:1.6}
 .tj .b1{fill:var(--c1)} .tj .b1n{fill:url(#nuh);stroke:var(--c1);stroke-width:.7} .tj .b3{fill:var(--c3)}

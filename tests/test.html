@@ -194,7 +194,7 @@ async function run() {
 
     // giornata rapida
     W.location.hash = '#/p/qf/q/4'; await sleep(200);
-    log(all(W, 'details.sec').length === 7 && all(W, '.chipb').length >= 15 && all(W, '.stp').length >= 20 && W.document.body.classList.contains('has-live'), `giornata rapida: ${all(W, 'details.sec').length} sezioni, ${all(W, '.chipb').length} pulsanti di scelta, ${all(W, '.stp').length} più/meno, barra dei risultati`);
+    log(all(W, 'details.sec').length === 8 && all(W, '.chipb').length >= 15 && all(W, '.stp').length >= 20 && W.document.body.classList.contains('has-live'), `giornata rapida: ${all(W, 'details.sec').length} sezioni, ${all(W, '.chipb').length} pulsanti di scelta, ${all(W, '.stp').length} più/meno, barra dei risultati`);
     log(all(W, '#fasebox .fase').length === 1 && all(W, '#decbox .dec').length === 2 && /^\d|^~/.test(txt(W, '#lm0')), 'giornata rapida: fase suggerita, decisione energia+proteine e REE nella barra (' + txt(W, '#lm0') + ' kcal)');
     const click = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
     const val = k => W.document.querySelector(`[name="${k}"]`).value;
@@ -509,7 +509,7 @@ async function run() {
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(txt(W, '.tiles').includes('Stoppe 2024') && !txt(W, '.tiles').includes('Paulus'), 'urea/creatinina nel cruscotto: riferimento 20–35 e soglia di allerta 35 (Stoppe 2024)');
     W.location.hash = '#/regole'; await sleep(200);
-    log(all(W, '.rsez').length === 10 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 10 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
+    log(all(W, '.rsez').length === 11 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 11 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
     W.location.hash = '#/'; await sleep(200);
     log(!!W.document.querySelector('a[href="#/regole"]'), 'home: link alla scheda delle regole');
     // AKI senza CRRT: tetto di 0,8 g/kg; focus gastrointestinale
@@ -551,6 +551,18 @@ async function run() {
     W.location.hash = '#/p/demo-sah/calorimetria'; await sleep(200);
     const v7_h = await (await fetch('../assets/fogli/calorimetria_qnrg.html')).text(), v7_r = await fetch('../assets/fogli/calorimetria_qnrg.pdf');
     log(!!W.document.querySelector('a[href="assets/fogli/calorimetria_qnrg.pdf"][download]') && !!W.document.querySelector('a[href="assets/fogli/calorimetria_qnrg.html"]') && txt(W, '#view').includes('ignorale se il paziente non è arruolato') && v7_r.ok && (await v7_r.arrayBuffer()).byteLength > 20000 && !VIETATE.test(v7_h) && v7_h.includes('Q-NRG+') && v7_h.includes('ignorala se il paziente non è arruolato'), 'calorimetria: scheda con download del foglio operativo (PDF e versione stampabile), voci di studio da ignorare se non arruolato, senza riferimenti allo studio');
+    // cute e lesioni da decubito (pagina Muscolo)
+    const v8_p = DB().patients.find(q => q.demo), v8_st = v1_NT.lppStat(v8_p);
+    log(v8_st.val.length === 14 && v8_st.ul.stadio === 'Stadio 2' && v8_st.ul.rank === 2 && v8_st.pr.rank === 2 && v8_st.nuova === true && v8_st.u.braden === 14 && v1_NT.LPP_RANK['Lesione profonda (DTPI)'] === v1_NT.LPP_RANK['Stadio 3'], 'decubito: stato del simulato (stadio 2 al sacro, insorto in degenza, Braden 14) e gravità dei tipi di lesione');
+    const v8_l = v1_NT.lppLetture(v8_p, v8_st).map(x => x.k).join(' | ');
+    log(v8_l.includes('Braden 14') && v8_l.includes('moderato') && v8_l.includes('Stadio 2') && v8_l.includes('insorta in degenza') && v1_NT.lppLetture(gg('d0', { 1: {} }), v1_NT.lppStat(gg('d0', { 1: {} })))[0].k.includes('Nessuna valutazione'), 'decubito: letture (rischio da Braden, stadio, lesione insorta in degenza, assenza di dati)');
+    const v8_w = v1_NT.lppLetture(gg('d1', { 1: { lpp: 'Stadio 2', fase: 'Acuta', nora: 0.4 }, 2: { lpp: 'Stadio 3', fase: 'Subacuta' } }), v1_NT.lppStat(gg('d1', { 1: { lpp: 'Stadio 2', fase: 'Acuta', nora: 0.4 }, 2: { lpp: 'Stadio 3', fase: 'Subacuta' } })));
+    log(v8_w.some(x => x.k.startsWith('Peggiorata')) && v8_w.some(x => x.k.includes('Nutrizione e lesione con paziente stabile')), 'decubito: peggioramento di stadio segnalato e consiglio nutrizionale legato alla fase');
+    W.location.hash = '#/p/demo-sah/muscolo'; await sleep(200);
+    log(txt(W, '#view').includes('Cute e lesioni da decubito') && all(W, '.lppfig').length === 6 && all(W, '.lppfig svg').length === 6 && txt(W, '#view').includes('Eritema non sbiancabile') && txt(W, '#view').includes('Lesione profonda (DTPI)') && txt(W, '#view').includes('30–35 kcal/kg') && !/NaN|undefined/.test(txt(W, '#view')), 'pagina Muscolo: sezione cute con schema illustrato (6 tipi di lesione), tabella e nutrizione secondo la linea guida');
+    log(txt(W, '#view').includes('Prevenzione: superfici e posizionamenti (nota)') && txt(W, '#view').includes('30°') && txt(W, '#view').includes('Achille') && txt(W, '#view').includes('testata ≥ 30° del protocollo di reparto') && txt(W, '#view').includes('non specifiche per la terapia intensiva neurologica'), 'decubito: nota di prevenzione (riposizionamento, 30°, testata, talloni, superfici, dispositivi) con avvertenza');
+    W.location.hash = '#/p/demo-sah/d/6'; await sleep(200);
+    log(!!W.document.querySelector('[name=braden]') && !!W.document.querySelector('[name=lpp]') && !!W.document.querySelector('[name=lpp_sede]') && all(W, '.chipb.ev[data-k=lpp_sede]').length === 7, 'giornata completa: campi Braden, stadio, numero, origine e sedi (7 sedi a scelta multipla)');
     // pagina Nutrizione fornita del paziente simulato
     const v2_st = v1_NT.nutrStat(DB().patients[0]);
     log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');

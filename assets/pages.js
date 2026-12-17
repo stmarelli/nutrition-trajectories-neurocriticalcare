@@ -236,6 +236,8 @@
       d.urea_f = R[i + 1] ? R[i + 1][10] : r[10];
       if (g === 10) d.ev = 'shock,sepsi';
       d.aki = g === 11 || g === 12 ? 'Sì, senza CRRT' : 'No';
+      d.braden = [12, 12, 13, 14, 14, 15, 15, 16, 16, 11, 10, 11, 13, 14][g - 1];
+      if (g >= 6) { d.lpp = g >= 10 ? 'Stadio 2' : 'Stadio 1'; d.lpp_n = 1; d.lpp_sede = 'sacro'; d.lpp_origine = 'Insorta in degenza'; } else d.lpp = 'Nessuna';
       d.cosc = g <= 4 || (g >= 10 && g <= 12) ? 'Sedazione profonda o coma' : g === 8 || g === 9 ? 'Sveglio e collaborante' : 'Risvegliabile';
       if (g === 11) { d.vomito = 2; d.distens = 'Sì'; }
       if (g === 6) { d.sosp_h = 4; d.sosp_m = 'proc'; }

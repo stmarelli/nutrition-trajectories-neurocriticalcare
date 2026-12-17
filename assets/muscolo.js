@@ -155,6 +155,7 @@
       <div class="c5 nt"><div class="card">${NT.qh('muscle', 'Dove siamo', 'Segnali muscolari')}<div class="tiles t3">${tiles}</div></div></div>
       <div class="c5 nl"><div class="card">${NT.qh('search', 'Che cosa mostra', 'Letture')}${letture}</div></div>
       <div class="c7 nf"><div class="card"><h3>Misure ecografiche</h3>${tab}</div></div>
+      <div class="c12">${NT.lppHtml(p)}</div>
       <div class="c12">${ecoCard(p, n)}</div>
       <div class="c12"><h2>Procedura di misura</h2>${m.procEco}</div></div>`;
   };

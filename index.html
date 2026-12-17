@@ -51,6 +51,7 @@
 <script src="assets/pages.js"></script>
 <script src="assets/nutrizione.js"></script>
 <script src="assets/gi.js"></script>
+<script src="assets/lesioni.js"></script>
 <script src="assets/muscolo.js"></script>
 <script src="assets/regole.js"></script>
 <script>
@@ -67,6 +68,9 @@ const SESSO = ['M', 'F'];
 const DIAGNOSI = ['TBI', 'Emorragia subaracnoidea', 'Emorragia intracerebrale', 'Ictus ischemico',
                   'Post-craniotomia (tumore)', 'Trauma midollare', 'Altro'];
 const VIE = ['Digiuno', 'PO', 'SNG', 'SND', 'PEG/PEJ', 'NP', 'NE + NP'];
+// Lesioni da decubito: stadi (NPIAP 2016) e sedi
+const LPP_STADI = ['Nessuna', 'Stadio 1', 'Stadio 2', 'Stadio 3', 'Stadio 4', 'Non stadiabile', 'Lesione profonda (DTPI)'];
+const LPP_SEDI = [['sacro', 'Sacro'], ['talloni', 'Talloni'], ['trocanteri', 'Trocanteri'], ['ischi', 'Ischi'], ['occipite', 'Occipite'], ['dispositivo', 'Da dispositivo (tubo, collare, sondino)'], ['altro', 'Altra sede']];
 // Perché la nutrizione si ferma (chiave, etichetta): spiega la differenza tra prescritto ed erogato
 const MOTIVI_SOSP = [['proc', 'Procedura o digiuno pre-operatorio'], ['gi', 'Intolleranza gastrointestinale'], ['emod', 'Instabilità emodinamica'], ['acc', 'Problema di sonda o accesso'], ['altro', 'Altro']];
 // Fasi metaboliche: definite dalla fisiologia e dalla traiettoria clinica, non dal giorno di ricovero (van Zanten 2026, tab. 3)
@@ -182,8 +186,15 @@ const GROUPS = [
     { k: 'iap', l: 'Pressione intra-addominale', u: 'mmHg', min: 0, max: 50 },
     { k: 'procin', l: 'Procinetico in corso', t: 'sel', opts: ['No', 'Metoclopramide', 'Eritromicina', 'Altro'] },
   ]},
+  { id: 'cute', title: 'Cute e lesioni da decubito', open: false, fields: [
+    { k: 'braden', l: 'Scala di Braden (totale)', u: 'punti', min: 6, max: 23, step: 1, inc: 1, hint: '6–23, più basso = più rischio: ≤ 9 molto alto, 10–12 alto, 13–14 moderato, 15–18 lieve (StatPearls; AHRQ considera a rischio ≤ 18). Ricalcolala a ogni cambio di condizioni.' },
+    { k: 'lpp', l: 'Lesione da decubito: stadio più avanzato', t: 'sel', opts: LPP_STADI, hint: 'Stadiazione NPIAP 2016: lo schema illustrato è nella pagina Muscolo.' },
+    { k: 'lpp_n', l: 'Numero di lesioni', u: 'n.', min: 1, max: 12, step: 1, inc: 1 },
+    { k: 'lpp_origine', l: 'Origine della lesione', t: 'sel', opts: ['Presente all\'ingresso', 'Insorta in degenza'] },
+    { k: 'lpp_sede', l: 'Sedi', t: 'multi', opts: LPP_SEDI },
+  ]},
 ];
-const GIC = { clin: 'heart', nutri: 'droplet', peso: 'sliders', ree: 'activity', fick: 'heart', eco: 'search', azoto: 'layers', lab: 'clipboard', gli: 'zap', gi: 'shield' };
+const GIC = { clin: 'heart', nutri: 'droplet', peso: 'sliders', ree: 'activity', fick: 'heart', eco: 'search', azoto: 'layers', lab: 'clipboard', gli: 'zap', gi: 'shield', cute: 'layers' };
 const ALL_FIELDS = GROUPS.flatMap(g => g.fields);
 const DAY_KEYS = ALL_FIELDS.map(f => f.k);
 const LABEL = Object.fromEntries(ALL_FIELDS.map(f => [f.k, f.s || f.l]));
@@ -263,6 +274,11 @@ const REFS = {
   lieberman26: 'Lieberman OJ, Rojas-Valencia L, Amorim E, Ferguson AR, Hinson HE. Gastrointestinal dysfunction in critically ill patients with traumatic brain injury: clinical implications and putative mechanisms. Curr Neurol Neurosci Rep 2026;26:33. doi:10.1007/s11910-026-01500-7',
   compher21: 'Compher C, Bingham AL, McCall M et al. Guidelines for the provision of nutrition support therapy in the adult critically ill patient: ASPEN. JPEN 2022;46(1):12-41.',
   openevidence: 'OpenEvidence, risposta pubblica «gestione ristagno gastrico, diarrea e stipsi in terapia intensiva» (consultata il 17 dic 2026). Sintesi di fonti terze: le dosi e i riferimenti che riporta non sono stati verificati sui testi originali, tranne dove indicato.',
+  npiap16: 'National Pressure Injury Advisory Panel. Pressure Injury Stages (poster di stadiazione), settembre 2016: definizioni di stadio 1, 2, 3, 4, non stadiabile e lesione profonda (testo letto).',
+  epuap19: 'European Pressure Ulcer Advisory Panel, National Pressure Injury Advisory Panel, Pan Pacific Pressure Injury Alliance. Prevention and Treatment of Pressure Ulcers/Injuries: Clinical Practice Guideline. The International Guideline, 2019: documento evidence-to-decision sulla nutrizione, raccomandazioni 4.6, 4.7 e 4.10 (testo letto).',
+  epuap19qrg: 'European Pressure Ulcer Advisory Panel, National Pressure Injury Advisory Panel, Pan Pacific Pressure Injury Alliance. Prevention and Treatment of Pressure Ulcers/Injuries: Quick Reference Guide (abridged guideline), 2019: raccomandazioni 2.1, 5.1-5.18, 6.2, 6.4, 7.1-7.7, 8.1-8.5; documento evidence-to-decision sul riposizionamento (5.8, 5.9). Testi letti, riassunti con parole nostre.',
+  statpearls: 'Pressure Injury. StatPearls, NCBI Bookshelf NBK553107: fasce della scala di Braden (6–23; ≤ 9 molto alto, 10–12 alto, 13–14 moderato, 15–18 lieve); fonte secondaria consultata tramite ricerca.',
+  ahrq: 'Agency for Healthcare Research and Quality. Preventing pressure injuries in hospitals, strumenti di valutazione del rischio: un punteggio di Braden ≤ 18 indica in genere rischio (fonte consultata tramite ricerca).',
   puthucheary13: 'Puthucheary ZA, Rawal J, McPhail M et al. Acute skeletal muscle wasting in critical illness. JAMA 2013;310:1591-1600. doi:10.1001/jama.2013.278481 (cifre sul retto femorale dal capitolo ecografia del libro di lavoro; articolo originale non riletto).',
   haines19: 'Haines RW, Zolfaghari P, Wan Y, Pearse RM, Puthucheary Z, Prowle JR. Elevated urea-to-creatinine ratio provides a biochemical signature of muscle catabolism and persistent critical illness after major trauma. Intensive Care Med 2019;45:1718-1731. doi:10.1007/s00134-019-05760-5',
   gunst19: 'Gunst J, Kashani KB, Hermans G. The urea-creatinine ratio as a novel biomarker of critical illness-associated catabolism. Intensive Care Med 2019;45:1813-1815. doi:10.1007/s00134-019-05810-y',
@@ -1351,6 +1367,7 @@ const QSEC = [
   { id: 'q_azo', title: 'Bilancio azotato', icon: 'layers', keys: ['uun', 'diuresi', 'uun_tot', 'urea_i', 'urea_f'], extra: ['tun', 'eff_urea', 'eff_vol', 'n_altro'], extraTitle: 'CRRT, azoto urinario totale, altre perdite' },
   { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg'], extraTitle: 'Altri esami (albumina, IGF-1, sodio, trigliceridi)' },
   { id: 'q_gli', title: 'Glicemia e insulina', icon: 'zap', keys: ['ins_h', 'glic_max'], extra: ['glic_media', 'ins'], extraTitle: 'Altri dati glicemici' },
+  { id: 'q_cute', title: 'Cute e lesioni da decubito', icon: 'layers', keys: ['braden', 'lpp', 'lpp_n', 'lpp_origine', 'lpp_sede'], open: false },
   { id: 'q_gi', title: 'Tolleranza gastrointestinale', icon: 'shield', keys: ['grv', 'vomito', 'diarrea'], extra: ['distens', 'stipsi', 'iap', 'procin'], extraTitle: 'Altri segni gastrointestinali', open: false },
 ];
 
