@@ -107,13 +107,15 @@ async function run() {
 
     // ---------- schede: riepilogo, giornate, grafici ----------
     W.location.hash = `#/p/${id}`; await sleep(150);
-    log(all(W, '.tile').length === 4 && all(W, '.ring-fg').length >= 1, 'riepilogo: 4 riquadri con anello e andamento');
-    log(all(W, 'details.ins').length >= 3, 'riepilogo: lettura metabolica presente (' + all(W, 'details.ins').length + ' voci)');
+    log(all(W, '.tile').length === 8 && all(W, '.ring-fg').length >= 1, 'cruscotto: 8 riquadri con anello e andamento');
+    log(all(W, 'details.ins').length >= 2, 'cruscotto: spiegazioni di fase e decisione presenti (' + all(W, 'details.ins').length + ' voci)');
     W.location.hash = `#/p/${id}/giornate`; await sleep(100);
     log(all(W, 'tbody tr').length === 3, 'giornate: 3 righe in tabella');
-    W.location.hash = `#/p/${id}/grafici`; await sleep(150);
-    const nCh = all(W, '.chart').length, nPt = all(W, 'circle[data-tip]').length;
-    log(nCh >= 10 && nPt >= 20, `grafici: ${nCh} grafici, ${nPt} punti`);
+    W.location.hash = `#/p/${id}/nutrizione`; await sleep(150);
+    let nCh = all(W, '.chart').length, nPt = all(W, 'circle[data-tip]').length;
+    W.location.hash = `#/p/${id}/esami`; await sleep(150);
+    nCh += all(W, '.chart').length; nPt += all(W, 'circle[data-tip]').length;
+    log(nCh >= 8 && nPt >= 15, `grafici nelle pagine Nutrizione ed Esami: ${nCh} grafici, ${nPt} punti`);
     all(W, 'circle[data-tip]')[0].dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
     log(/Giorno \d+ ·/.test(txt(W, '.chart .tip')), 'tocco su un punto: mostra il valore (' + txt(W, '.chart .tip') + ')');
     log(!/NaN/.test(W.document.querySelector('#view').innerHTML), 'nessun NaN nei grafici');
@@ -171,10 +173,12 @@ async function run() {
     log(W.faseSuggerita(vuoto, 1, {}).fase === null, 'fase suggerita: senza dati non propone nulla');
     const p2 = gg('f2', { 1: { nora: 0.3, sofa: 12, pcr: 200 } });
     log(W.faseSuggerita(p2, 2, { nora: 0.1, sofa: 10, pcr: 150, mobil: 'Passiva', grv: 100 }).fase === 1, 'fase suggerita: vasopressori in calo, SOFA e PCR in calo, GI ok, mobilizzazione passiva → transizione');
-    const p3 = gg('f3', { 1: { nora: 0, sofa: 3 } });
-    log(W.faseSuggerita(p3, 2, { nora: 0, sofa: 3, mobil: 'Attiva', via: 'PO' }).fase === 2, 'fase suggerita: nessun vasopressore, mobilizzazione attiva, per os → recupero');
+    const p3 = gg('f3', { 1: { nora: 0, sofa: 2, pcr: 40, ins_h: 0.5 } });
+    log(W.faseSuggerita(p3, 2, { nora: 0, sofa: 2, pcr: 35, ins_h: 0.5, mobil: 'Attiva', via: 'PO' }).fase === 2, 'fase suggerita: tutti i marcatori concordi, nessun vasopressore, mobilizzazione attiva, per os → recupero');
+    log(W.faseSuggerita(p3, 2, { nora: 0, sofa: 2, pcr: 35, ins_h: 0.5, mobil: 'Passiva' }).fase === 1, 'fase suggerita: marcatori concordi ma un solo segnale di recupero → subacuta, non recupero');
     const p4 = gg('f4', { 1: { fase: 'Transizione verso stabilità', nora: 0.1, sofa: 6 } });
-    log(W.faseSuggerita(p4, 2, { nora: 0.4, sofa: 8, infez: 'Sì' }).fase === 3, 'fase suggerita: dopo una transizione, noradrenalina e SOFA in aumento + nuova infezione → deterioramento');
+    const s4 = W.faseSuggerita(p4, 2, { nora: 0.4, sofa: 8, ev: 'sepsi' });
+    log(s4.fase === 0 && s4.rientro === true, 'fase suggerita: dopo la subacuta, noradrenalina e SOFA in aumento + sepsi → fase acuta con rientro');
     // decisione
     const dF = W.decisione(qf, 3, qf.days[3]);
     log(dF.energia.az === 'sali' && dF.proteine.az === 'sali' && dF.energia.testo.includes('80–100%'), `decisione favorevole: energia ${dF.energia.az}, proteine ${dF.proteine.az} (PCR in calo, UCR stabile, BA in miglioramento, GI ok)`);
@@ -184,11 +188,11 @@ async function run() {
     log(W.decisione(qf, 3, gi).energia.az === 'mantieni' && W.decisione(qf, 3, gi).energia.motivi.some(m => m.t.includes('Intolleranza')), 'decisione: ristagno 600 ml → energia "mantieni, non salire"');
     const bn = { fase: 'Recupero', prot: 150, uun: 300, diuresi: 2, urea_i: 30, urea_f: 30, creat: 0.8 };
     log(W.decisione(qf, 4, bn).proteine.az === 'riduci' && W.decisione(qf, 4, bn).proteine.testo.includes('+3'), 'decisione: bilancio azotato > +3 → proteine "riduci" (protocollo)');
-    log(W.decisione(vuoto, 1, {}).mancano.includes('PCR') && W.decisione(vuoto, 1, { pcr: 100 }).mancano.includes('PCR di almeno due giorni') && W.decisione(vuoto, 1, {}).mancano.includes('dati del bilancio azotato'), 'decisione: senza dati indica quali campi inserire');
+    log(W.decisione(vuoto, 1, {}).mancano.some(m => m.includes('PCR')) && W.decisione(vuoto, 1, { pcr: 100 }).mancano.includes('PCR di almeno due giorni') && W.decisione(vuoto, 1, {}).mancano.includes('dati del bilancio azotato'), 'decisione: senza dati indica quali campi inserire');
 
     // giornata rapida
     W.location.hash = '#/p/qf/q/4'; await sleep(200);
-    log(all(W, 'details.sec').length === 6 && all(W, '.chipb').length >= 15 && all(W, '.stp').length >= 20 && W.document.body.classList.contains('has-live'), `giornata rapida: ${all(W, 'details.sec').length} sezioni, ${all(W, '.chipb').length} pulsanti di scelta, ${all(W, '.stp').length} più/meno, barra dei risultati`);
+    log(all(W, 'details.sec').length === 7 && all(W, '.chipb').length >= 15 && all(W, '.stp').length >= 20 && W.document.body.classList.contains('has-live'), `giornata rapida: ${all(W, 'details.sec').length} sezioni, ${all(W, '.chipb').length} pulsanti di scelta, ${all(W, '.stp').length} più/meno, barra dei risultati`);
     log(all(W, '#fasebox .fase').length === 1 && all(W, '#decbox .dec').length === 2 && /^\d|^~/.test(txt(W, '#lm0')), 'giornata rapida: fase suggerita, decisione energia+proteine e REE nella barra (' + txt(W, '#lm0') + ' kcal)');
     const click = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
     const val = k => W.document.querySelector(`[name="${k}"]`).value;
@@ -219,7 +223,7 @@ async function run() {
     log(W.location.hash === '#/p/qm/d/20' && !!W.document.querySelector('form[data-mode=d]'), 'passaggio Rapida → Completa sulla stessa giornata');
     // riepilogo con la decisione
     W.location.hash = '#/p/qf'; await sleep(150);
-    log(txt(W, '#view').includes('Decisione di oggi') && all(W, '.deccard .dec').length === 2, 'riepilogo: card "Decisione di oggi" con energia e proteine');
+    log(txt(W, '#view').includes('Decisione di oggi') && all(W, '.decgrid .dec').length === 2, 'cruscotto: card "Decisione di oggi" con energia e proteine');
     // home e calcolo rapido
     W.location.hash = '#/'; await sleep(100);
     log(txt(W, '#view').includes('Calcolo rapido'), 'home: pulsante "Calcolo rapido"');
@@ -295,7 +299,7 @@ async function run() {
       1: { fase: 'Instabilità acuta', prot: 40, kcal: 500, pcr: 180, vo2: 150 }, 2: { fase: 'Instabilità acuta', prot: 50, kcal: 700, pcr: 160, vo2: 155 } } };
     DB().patients.push(nvp); W.eval('save()');
     W.location.hash = '#/p/nv'; await sleep(200);
-    log(txt(W, '#title') === 'Oggi' && all(W, '.banner .av').length === 1 && txt(W, '.bn-t') === 'nv' && all(W, '.bnav a').length === 5 && all(W, '.fab').length === 1 && W.document.body.classList.contains('has-nav'), 'navigazione: titolo "Oggi", banner con avatar, barra inferiore a 5 voci e pulsante +');
+    log(txt(W, '#title') === 'Cruscotto' && all(W, '.banner .av').length === 1 && txt(W, '.bn-t') === 'nv' && all(W, '.bnav a:not(.x)').length === 5 && all(W, '.bnav a').length === 7 && all(W, '.fab').length === 1 && W.document.body.classList.contains('has-nav'), 'navigazione: titolo "Cruscotto", banner con avatar, barra a 5 voci (più Giornate e Profilo sul computer) e pulsante +');
     log(txt(W, '#view').includes('Da guardare oggi') && txt(W, '#view').includes('Decisione di oggi'), 'riepilogo: "Decisione di oggi" e "Da guardare oggi"');
     const clk = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
     clk(W.document.querySelector('.fab')); await sleep(200);
@@ -304,8 +308,8 @@ async function run() {
     clk(W.document.querySelector('.dayno')); await sleep(200);
     log(W.location.hash === '#/p/nv/q/7' && DB().patients.find(p => p.id === 'nv').days[3] && DB().patients.find(p => p.id === 'nv').days[3].prot === 44, 'numero di giornata cliccabile: salta alla giornata 7 e salva prima quanto scritto nella 3');
     W.location.hash = '#/p/nv/grafici'; await sleep(200);
-    log(txt(W, '#title') === 'Andamento' && txt(W, '.seg a.on') === 'Grafici' && txt(W, '.bnav a.on').includes('Andamento') && all(W, 'path.area').length >= 1, `grafici: selettore su "Grafici", barra su "Andamento", ${all(W, 'path.area').length} grafici con area sfumata`);
-    clk(W.document.querySelectorAll('.bnav a')[2]); await sleep(150);
+    log(txt(W, '#title') === 'Trend degli esami' && txt(W, '.bnav a.on').includes('Esami') && all(W, 'path.area').length >= 1, `vecchio indirizzo «grafici» → pagina Esami, ${all(W, 'path.area').length} grafici con area sfumata`);
+    clk(W.document.querySelectorAll('.bnav a')[5]); await sleep(150);
     log(W.location.hash === '#/p/nv/giornate' && txt(W, '#title') === 'Giornate', 'barra inferiore: "Giornate" apre l\'elenco');
     W.location.hash = '#/'; await sleep(150);
     log(all(W, '.hero').length === 1 && all(W, '.pt .av').length >= 1 && all(W, '.pt .dotst').length >= 1 && !W.document.querySelector('.bnav') && txt(W, '#view').includes('Calcolo rapido'), 'home: hero con "Nuovo paziente" e "Calcolo rapido", schede paziente con avatar e stato');
@@ -389,9 +393,11 @@ async function run() {
     log(muscolo && muscolo.tone === 'warn' && muscolo.t.includes('−13,6') === false && /QMLT 22,1 → 19,1 \(-13,6%\)/.test(muscolo.t) && /area RF 3,00 → 2,50 \(-16,7%\)/.test(muscolo.t), 'tendenza ecografica: ' + (muscolo && muscolo.t));
     log(muscolo && muscolo.src.includes('deana24') && muscolo.adv.includes('infiammazione'), 'tendenza ecografica: consiglio con fonti e invito a valutare infiammazione/UCR');
     W.location.hash = '#/p/mis1/misure'; await sleep(150);
-    log(all(W, '.bnav a').length === 5 && txt(W, '.bnav a.on').includes('Misure'), 'scheda Misure: barra inferiore, attiva "Misure"');
-    log(all(W, 'tbody tr').length === 7 && all(W, '.chart').length >= 3 && all(W, 'details.sec').length === 2 && !/NaN|undefined/.test(txt(W, '#view')), `scheda Misure: calendario (${all(W, 'tbody tr').length} righe), ${all(W, '.chart').length} grafici muscolari, 2 procedure, senza NaN`);
-    log(txt(W, '#view').includes('da eseguire nei giorni 6–8') && txt(W, '#view').includes('−13,6%') || txt(W, '#view').includes('-13,6%'), 'scheda Misure: finestre mancanti indicate e Δ QMLT visibile');
+    log(all(W, '.bnav a:not(.x)').length === 5 && txt(W, '.bnav a.on').includes('Calorimetria'), 'vecchio indirizzo «misure» → pagina Calorimetria, barra con la voce attiva');
+    log(all(W, 'tbody tr').length === 4 && all(W, 'details.sec').length === 1 && !/NaN|undefined/.test(txt(W, '#view')), `pagina Calorimetria: calendario (${all(W, 'tbody tr').length} righe), 1 procedura, senza NaN`);
+    log(txt(W, '#view').includes('da eseguire nei giorni 6–8'), 'pagina Calorimetria: finestre mancanti indicate');
+    W.location.hash = '#/p/mis1/muscolo'; await sleep(150);
+    log(txt(W, '#title') === 'Ecografia muscolare' && all(W, 'tbody tr').length === 2 && all(W, '.chart').length >= 3 && all(W, 'details.sec').length === 1 && (txt(W, '#view').includes('−13,6%') || txt(W, '#view').includes('-13,6%')) && !/NaN|undefined/.test(txt(W, '#view')), `pagina Muscolo: 2 finestre (g3–5, g10–14, senza i 6 mesi), ${all(W, '.chart').length} grafici, Δ QMLT visibile, senza NaN`);
     const dm = W.document.documentElement; log(dm.scrollWidth <= W.innerWidth, `larghezza scheda Misure: ${dm.scrollWidth}px <= ${W.innerWidth}px`);
     W.location.hash = '#/p/mis1/d/12'; await sleep(150);
     const fm = W.document.querySelector('form'); log(!!fm.elements['ed_rf1'] && !!fm.elements['es_csa3'] && all(W, '.grid3').length === 6 && !!fm.elements['cal_steady'] && !!fm.elements['gluc'], 'form giornata: griglia ecografica (6 righe da 3), campi calorimetria, glucosio e citrato');
@@ -431,7 +437,7 @@ async function run() {
     // tendenza: soglia di "stabile" e finestra
     log(W.tendenza([[1, 100], [2, 105]]).dir === 0 && W.tendenza([[1, 100], [2, 120]]).dir === 1 && W.tendenza([[1, 100], [2, 80]]).dir === -1, 'tendenza: ±10% = stabile, +20% sale, −20% scende');
     W.location.hash = '#/p/tr2/tendenze'; await sleep(150);
-    log(all(W, '.bnav a').length === 5 && all(W, '.bnav a.on').length === 1 && txt(W, '.bnav a.on').includes('Andamento') && txt(W, '.seg a.on') === 'Tendenze e consigli', 'scheda Andamento: barra inferiore a 5 voci, attiva "Andamento", selettore su Tendenze');
+    log(all(W, '.bnav a:not(.x)').length === 5 && all(W, '.bnav a.on').length === 1 && txt(W, '.bnav a.on').includes('Esami'), 'vecchio indirizzo «tendenze» → pagina Esami, barra con la voce attiva');
     log(all(W, 'tbody tr').length >= 8 && all(W, 'details.ins').length >= 8 && !/NaN|undefined/.test(txt(W, '#view')), 'scheda Tendenze: tabella (' + all(W, 'tbody tr').length + ' righe) e ' + all(W, 'details.ins').length + ' consigli, senza NaN');
     log(txt(W, '#view').includes('Cosa fare') && txt(W, '#view').includes('Perché'), 'consigli con "Cosa fare" e "Perché"');
     const dd = W.document.documentElement; log(dd.scrollWidth <= W.innerWidth, `larghezza scheda Tendenze: ${dd.scrollWidth}px <= ${W.innerWidth}px`);
@@ -441,11 +447,115 @@ async function run() {
     log(!/NaN|undefined/.test(txt(W, '#view')), 'scenario con pochi dati: nessun NaN');
     DB().patients = DB().patients.filter(p => !['tr1', 'tr2', 'tr3'].includes(p.id)); W.eval('save()');
 
+    // ---------- v1.0: traiettoria, eventi, tolleranza metabolica, ultimo livello tollerato, REE portato avanti ----------
+    const v1_NT = W.NT, v1_dm1 = v1_NT.demo();
+    DB().patients = [v1_dm1]; W.eval('save()');
+    const v1_fasi = v1_NT.traiettoria(v1_dm1).map(x => x.fase).join(''), v1_rientri = v1_NT.traiettoria(v1_dm1).filter(x => x.rientro).map(x => x.n).join(',');
+    log(v1_fasi === '00000011200001' && v1_rientri === '10', `paziente simulato: fasi per giorno ${v1_fasi} (acuta fino al g6, subacuta g7–8 dopo 2 giorni di concordanza, recupero g9, shock al g10 con rientro, acuta fino al g13, subacuta dal g14); rientro al giorno ${v1_rientri}`);
+    const v1_t = d => v1_NT.tolleranza(d, {});
+    log(v1_t({ ins_h: 0.8, p: 3.2 }).tier === 'piena' && v1_t({ ins_h: 1.5 }).tier === 'intermedia' && v1_t({ ins_h: 3 }).tier === 'ridotta' && v1_t({ ins_h: 5 }).tier === 'minima' && v1_t({ ins_h: 0.5, p: 1.8 }).tier === 'minima' && v1_t({ p: 3 }).tier === null,
+        'tolleranza metabolica: ≤1 UI/h piena, 1–2 intermedia, 2–4 ridotta, >4 o fosfato <0,65 mmol/L minima, senza insulina non valutabile');
+    const v1_l10 = v1_NT.livelloTollerato(v1_dm1, 10, v1_dm1.days[10]), v1_l14 = v1_NT.livelloTollerato(v1_dm1, 14, v1_dm1.days[14]);
+    log(v1_l10 && v1_l10.n === 9 && !v1_l10.oggi && v1_l14 && v1_l14.n === 14 && v1_l14.oggi, `ultimo livello tollerato: al giorno dello shock è il 9 (${v1_l10 && v1_l10.n}); al 14 è quello di oggi`);
+    const v1_d10 = v1_NT.decisione(v1_dm1, 10, v1_dm1.days[10]);
+    log(v1_d10.st.rientro && v1_d10.energia.az === 'riduci' && v1_d10.proteine.az === 'riduci' && v1_d10.energia.testo.includes('giorno 9'), 'decisione al giorno dello shock: rientro, energia e proteine «torna all\'ultimo livello tollerato» (giorno 9)');
+    const v1_gr = v1_NT.gradino(gg('gr', { 1: { kcal: 500, prot: 30, p: 3.5, ins_h: 0.5 }, 2: { kcal: 900, prot: 50, p: 3.4, ins_h: 0.5 }, 3: { kcal: 900, prot: 50, p: 1.8, ins_h: 4.5 } }), 3, { kcal: 900, prot: 50, p: 1.8, ins_h: 4.5 });
+    log(v1_gr && v1_gr.giorno === 2 && v1_gr.esito === 'non tollerato' && v1_gr.items.some(x => x.tipo === 'no'), 'ultimo gradino: aumento al giorno 2 seguito da fosforo basso e insulina alta → non tollerato');
+    const v1_gr14 = v1_NT.gradino(v1_dm1, 14, v1_dm1.days[14]);
+    log(v1_gr14 && v1_gr14.giorno === 14 && v1_gr14.esito === 'presto', 'ultimo gradino: aumento di oggi → «troppo presto» per giudicarlo');
+    const v1_c9 = W.derived(v1_dm1, v1_dm1.days[9]), v1_c12 = W.derived(v1_dm1, v1_dm1.days[12]), v1_c13 = W.derived(v1_dm1, v1_dm1.days[13]);
+    log(v1_c9.refRip && v1_c9.refRip.g === 7 && v1_c9.refKcal === 1720 && !v1_c9.refRip.evento && v1_c12.refRip && v1_c12.refRip.evento && /da rimisurare/.test(v1_c12.refLabel) && v1_c13.refOggi && v1_c13.refKcal === 2050,
+        'REE portato avanti: g9 usa il REE del g7 (1720), g12 lo segnala da rimisurare dopo l\'evento, g13 ha la sua misura (2050)');
+    const v1_rv = v1_NT.rivalutazione(v1_dm1, 10, v1_dm1.days[10]), v1_rv5 = v1_NT.rivalutazione(v1_dm1, 5, v1_dm1.days[5]);
+    log(v1_rv && v1_rv.giorno === 10 && v1_rv.eventi.length === 2 && v1_rv.items.length >= 5 && v1_rv5 === null, 'rivalutazione dopo evento: compare dal giorno 10 con 2 eventi e le voci da controllare, non prima');
+    const v1_mg = { patients: [{ days: { 1: { fase: 'Deterioramento / nuovo stress', infez: 'Sì' }, 2: { fase: 'Instabilità acuta' }, 3: { fase: 'Transizione verso stabilità' } } }] };
+    v1_NT.migra(v1_mg);
+    log(v1_mg.patients[0].days[1].fase === 'Acuta' && v1_mg.patients[0].days[1].ev === 'altro' && !('infez' in v1_mg.patients[0].days[1]) && v1_mg.patients[0].days[2].fase === 'Acuta' && v1_mg.patients[0].days[3].fase === 'Subacuta', 'migrazione dei dati delle versioni precedenti: v1_fasi a quattro valori e campo «infez» convertiti');
+    // pagina Cruscotto del paziente simulato
+    W.location.hash = '#/p/demo-sah'; await sleep(250);
+    log(txt(W, '#view').includes('Rivalutazione dopo evento') && all(W, 'svg.tj .hit').length === 14 && all(W, '.phase-hero').length === 1 && all(W, '.tile').length === 8 && !/NaN|undefined/.test(txt(W, '#view')), 'cruscotto simulato: rivalutazione, grafico con 14 giorni cliccabili, riquadro di fase, 8 segnali, senza NaN');
+    clk(W.document.querySelector('svg.tj .hit[data-day="5"]')); await sleep(100);
+    log(txt(W, '#tcInfo').includes('Giornata 5') && all(W, 'svg.tj .sel').length === 1, 'grafico della traiettoria: toccando un giorno compare il riepilogo di quel giorno');
+    const v1_de2 = W.document.documentElement; log(v1_de2.scrollWidth <= W.innerWidth, `larghezza cruscotto: ${v1_de2.scrollWidth}px <= ${W.innerWidth}px`);
+    // ---------- soglie minime, persistenza e concordanza dei marcatori ----------
+    const v3_NT = W.NT, v3_fasi = pz => v3_NT.traiettoria(pz).map(x => x.fase).join('');
+    const v3_a = gg('v3a', { 1: { fase: 'Subacuta', nora: 0.10, sofa: 4, pcr: 50, ins_h: 0.5 } });
+    const v3_s1 = v3_NT.faseSuggerita(v3_a, 2, { nora: 0.12, sofa: 5, pcr: 50, ins_h: 0.5 }), v3_s2 = v3_NT.faseSuggerita(v3_a, 2, { nora: 0.20, sofa: 4, pcr: 50, ins_h: 0.5 }), v3_s3 = v3_NT.faseSuggerita(v3_a, 2, { nora: 0.10, sofa: 6, pcr: 50, ins_h: 0.5 });
+    log(v3_s1.cand !== 0 && v3_s1.rientro === false && v3_s2.cand === 0 && v3_s2.rientro === true && v3_s3.cand === 0, 'soglia minima: noradrenalina +0,02 e SOFA +1 non fanno rientrare; noradrenalina +0,10 o SOFA +2 sì');
+    const v3_b = gg('v3b', { 1: { nora: 0.3, sofa: 10, pcr: 200 }, 2: { nora: 0.1, sofa: 8, pcr: 150 }, 3: { nora: 0, sofa: 6, pcr: 100 }, 4: { nora: 0, sofa: 5, pcr: 80 } });
+    const v3_tr = v3_NT.traiettoria(v3_b);
+    log(v3_fasi(v3_b) === '0011' && v3_tr[1].attesa && v3_tr[1].attesa.k === 1 && v3_tr[1].attesa.N === 2 && v3_tr[1].da === 'riportata' && v3_tr[1].cand === 1 && v3_tr[2].da === 'suggerita', `persistenza: i dati concordi con la subacuta dal g2 la fanno scattare solo al g3 (fasi ${v3_fasi(v3_b)}, giorno 2 «in attesa 1 su 2»)`);
+    W.eval("db.settings.fase_giorni = 1");
+    const v3_f1 = v3_fasi(v3_b); W.eval("delete db.settings.fase_giorni");
+    log(v3_f1 === '0111' && v3_fasi(v3_b) === '0011', `persistenza modificabile in Parametri: con 1 giorno la subacuta parte subito (${v3_f1}), poi torna a 2 giorni (${v3_fasi(v3_b)})`);
+    const v3_c = gg('v3c', { 1: { nora: 0.3, sofa: 10, pcr: 200 }, 2: { nora: 0.1, sofa: 8, pcr: 260 } });
+    const v3_cs = v3_NT.faseSuggerita(v3_c, 2, v3_c.days[2], 0);
+    log(v3_cs.aperto === false && v3_cs.veto === true && v3_cs.cand === 0 && v3_NT.traiettoria(v3_c)[1].fase === 0 && v3_cs.avversi.some(m => m.k === 'pcr'), 'concordanza: un solo marcatore di risposta in peggioramento (PCR) chiude il cancello e impedisce l\'avanzamento');
+    const v3_d = gg('v3d', { 1: { fase: 'Subacuta', nora: 0, sofa: 4, pcr: 50, ins_h: 0.5 }, 2: { nora: 0, sofa: 4, pcr: 80, ins_h: 0.5 }, 3: { nora: 0, sofa: 4, pcr: 120, ins_h: 2.5 } });
+    const v3_dt = v3_NT.traiettoria(v3_d);
+    log(v3_dt[1].fase === 1 && v3_dt[1].rientro === false && v3_dt[1].sug.aperto === false && v3_dt[2].fase === 0 && v3_dt[2].rientro === true, 'un solo biomarcatore non fa tornare indietro (g2: resta subacuta); due marcatori di risposta in peggioramento (PCR e insulina) sì: rientro al g3');
+    const v3_e = gg('v3e', { 1: { nora: 0.3, sofa: 10 }, 2: { nora: 0.1, sofa: 8 } });
+    log(v3_NT.faseSuggerita(v3_e, 2, v3_e.days[2]).cand === null && v3_NT.faseSuggerita(v3_e, 2, v3_e.days[2]).aperto === null && v3_NT.faseSuggerita(v3_e, 2, v3_e.days[2]).mancano.some(m => m.includes('PCR')), 'dati minimi: senza alcun marcatore di risposta (PCR, urea/creatinina, insulina) non si propone di avanzare');
+    // cancello di prontezza nel cruscotto del simulato
+    W.location.hash = '#/p/demo-sah'; await sleep(250);
+    log(all(W, '.gate').length === 1 && txt(W, '.gate').includes('Cancello di prontezza') && txt(W, '.gate').includes('Aperto') && all(W, '.gate .ck li').length === 10 && all(W, 'svg.tj circle.gt1, svg.tj circle.gt0, svg.tj circle.gtn').length === 14 && all(W, 'svg.tj circle.gt0').length === 8 && !/NaN|undefined/.test(txt(W, '#view')), 'cruscotto: card del cancello (aperto al g14) e riga «Gate» nella traiettoria con 14 giorni (8 chiusi)');
+    // fosforo con due soglie, urea/creatinina a 35, scheda delle regole
+    const v4_p = gg('v4', { 1: { nora: 0, sofa: 3, pcr: 50, p: 2.5 } });
+    const v4_f = dd => v3_NT.marcatori(v4_p, 2, { nora: 0, sofa: 3, pcr: 45, ...dd }).find(m => m.k === 'fosforo');
+    log(v4_f({ p: 2.2 }).stato === 'sfav' && v4_f({ p: 1.9 }).stato === 'peggio' && v4_f({ p: 2.6 }).stato === 'ok' && v3_NT.faseSuggerita(v4_p, 2, { nora: 0, sofa: 3, pcr: 45, p: 2.2 }).aperto === false && v3_NT.faseSuggerita(v4_p, 2, { nora: 0, sofa: 3, pcr: 45, p: 2.6 }).aperto === true,
+        'fosforo: < 0,65 mmol/L (2,0 mg/dl) è intolleranza, tra 0,65 e 0,8 mmol/L ferma l\'avanzamento (cancello chiuso), ≥ 0,8 mmol/L è concorde');
+    W.location.hash = '#/p/demo-sah'; await sleep(250);
+    log(txt(W, '.tiles').includes('Stoppe 2024') && !txt(W, '.tiles').includes('Paulus'), 'urea/creatinina nel cruscotto: riferimento 20–35 e soglia di allerta 35 (Stoppe 2024)');
+    W.location.hash = '#/regole'; await sleep(200);
+    log(all(W, '.rsez').length === 9 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 9 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
+    W.location.hash = '#/'; await sleep(200);
+    log(!!W.document.querySelector('a[href="#/regole"]'), 'home: link alla scheda delle regole');
+    // AKI senza CRRT: tetto di 0,8 g/kg; focus gastrointestinale
+    const v5_p = gg('v5', { 1: { nora: 0, sofa: 4, pcr: 60, kcal: 1500, prot: 60 } });
+    const v5_a = W.decisione(v5_p, 2, { nora: 0, sofa: 4, pcr: 50, kcal: 1500, prot: 90, aki: 'Sì, senza CRRT' }), v5_b = W.decisione(v5_p, 2, { nora: 0, sofa: 4, pcr: 50, kcal: 1500, prot: 90, aki: 'Sì, CRRT pianificata o in corso' });
+    const v5_c = W.decisione(v5_p, 2, { nora: 0, sofa: 4, pcr: 50, kcal: 1500, prot: 55, aki: 'Sì, senza CRRT' });
+    log(v5_a.proteine.az === 'riduci' && v5_a.proteine.titolo.includes('AKI') && v5_a.proteine.testo.includes('0,8') && v5_b.proteine.titolo !== v5_a.proteine.titolo && v5_c.proteine.az !== 'sali' && v5_c.proteine.motivi.some(m => m.t.includes('AKI senza CRRT')), 'AKI senza CRRT: tetto di 0,8 g/kg (riduci se superato, non salire sotto il tetto); con CRRT pianificata il limite non si applica');
+    const v5_N = v1_NT, v5_s = v5_N.giSegnali({ grv: 600, diarrea: 4, distens: 'Sì', vomito: 0 });
+    log(v5_s.ristagno && v5_s.diarrea && v5_s.distens && !v5_s.vomito && !v5_N.giAttivo({ grv: 499, diarrea: 2 }) && v5_N.giAttivo({ vomito: 1 }), 'focus GI: segnali (ristagno ≥ 500 ml, vomito, distensione, ≥ 3 scariche); sotto soglia non compare');
+    const v5_h = v5_N.giHtml(v5_p, 2, { grv: 700, vomito: 1, diarrea: 4, distens: 'Sì', nora: 0.35, procin: 'Eritromicina' });
+    log(v5_h.includes('metoclopramide 10 mg') && v5_h.includes('Protocollo di reparto') && v5_h.includes('OpenEvidence') && v5_h.includes('segnali d\'allarme') && v5_h.includes('Noradrenalina ≥ 0,3') && v5_h.includes('Non sospendere la nutrizione enterale per la diarrea') && v5_h.includes('Reignier 2013') && !/NaN|undefined/.test(v5_h) && v5_N.giHtml(v5_p, 2, { grv: 100 }) === '', 'focus GI: card con flow-chart del reparto, procinetici, post-pilorica, diarrea, segnali d\'allarme e fonti');
+    const v5_pp = gg('v5b', { 1: { procin: 'Eritromicina', grv: 600 }, 2: { procin: 'Eritromicina', grv: 600 } });
+    log(v5_N.giHtml(v5_pp, 3, { procin: 'Eritromicina', grv: 650 }).includes('da 3 giorni') && v5_N.giHtml(v5_pp, 3, { procin: 'Eritromicina', grv: 650 }).includes('un terzo dopo 72 ore'), 'focus GI: procinetico in corso da 3 giorni → avviso (l\'effetto cala dopo 72 ore, ESPEN 2023)');
+    // pagina Nutrizione fornita del paziente simulato
+    const v2_st = v1_NT.nutrStat(DB().patients[0]);
+    log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');
+    log(v2_st.R.length === 14 && v2_st.cumE.length === 14 && v2_st.sE < -4000 && v2_st.sE > -9000 && v2_st.cumP.length === 14 && v2_st.cumP[13][1] === Math.round(v2_st.sP) && near(v2_st.rP, 88, 1.5) && v2_st.nP === 3 && v2_st.bassi === 0, `nutrizione: deficit cumulativo energia ${Math.round(v2_st.sE)} kcal e proteine ${Math.round(v2_st.sP)} g, erogato/prescritto ultimi 3 giorni ${Math.round(v2_st.rP)}%`);
+    log(near(v2_st.sospH, 3, 0.01) && v2_st.motivi.gi === 1, 'nutrizione: ore di sospensione e motivi degli ultimi 3 giorni');
+    W.location.hash = '#/p/demo-sah/nutrizione'; await sleep(250);
+    log(all(W, '#nubox svg.tj').length === 1 && all(W, '#nubox .hit[data-act=nuDay]').length === 14 && all(W, '#nubox .b1').length >= 13 && all(W, '#nubox .b1n').length >= 4 && all(W, '#nubox .gb').length === 14 && all(W, '#nubox .pre').length >= 14 && all(W, '#nubox .reeM').length >= 6 && all(W, '#nubox .reeE').length >= 1, 'nutrizione: grafico con barre nutrizione e non nutrizionale, REE misurato/stimato, fascia di fase e prescritto per 14 giorni');
+    log(all(W, '#nubox .gi1').length === 2 && all(W, '#nubox .evg').length === 1 && all(W, '#nubox .sp').length === 4, 'nutrizione: righe di contesto (2 giorni con intolleranza GI, 1 evento, 4 sospensioni)');
+    log(all(W, '.tile').length === 6 && all(W, 'table.nu-ph tbody tr').length === 3 && txt(W, 'table.nu-ph').includes('1 di rientro') && all(W, 'table.nu-d tbody tr').length === 14 && all(W, '.ck li').length >= 4 && !/NaN|undefined/.test(txt(W, '#view')), 'nutrizione: 6 segnali, riepilogo per fase (3 righe), tabella di 14 giorni, letture, senza NaN');
+    log(txt(W, '#view').includes('Deficit energetico cumulativo') && all(W, '.chart svg').length >= 4, 'nutrizione: deficit cumulativo di energia e proteine e grafici di peso e tolleranza GI');
+    clk(W.document.querySelector('#nubox .hit[data-day="10"]')); await sleep(100);
+    log(txt(W, '#nuInfo').includes('Giornata 10') && txt(W, '#nuInfo').includes('Sospesa 10 h') && txt(W, '#nuInfo').toLowerCase().includes('instabilità emodinamica') && txt(W, '#nuInfo').includes('Rientro in fase acuta') && all(W, '#nubox .sel').length === 1, 'nutrizione: toccando un giorno compare il dettaglio (erogato, sospensione e motivo, rientro)');
+    const v2_de = W.document.documentElement; log(v2_de.scrollWidth <= W.innerWidth, `larghezza nutrizione: ${v2_de.scrollWidth}px <= ${W.innerWidth}px`);
+    W.location.hash = '#/p/demo-sah/q/10'; await sleep(200);
+    log(!!W.document.querySelector('[name=sosp_h]') && !!W.document.querySelector('[name=sosp_m]'), 'giornata rapida: campi ore di sospensione e motivo');
+    W.location.hash = '#/p/demo-sah/d/10'; await sleep(200);
+    const v1_evIn = W.document.querySelector('[name=ev]');
+    log(v1_evIn.value === 'shock,sepsi' && all(W, '.chipb.ev[data-k=ev].on').length === 2, 'giornata: gli eventi del giorno 10 sono selezionati (scelta multipla)');
+    clk(W.document.querySelector('.chipb.ev[data-v="chir"]')); await sleep(50);
+    log(v1_evIn.value.split(',').includes('chir') && v1_evIn.value.split(',').length === 3, 'giornata: un tocco aggiunge un evento alla scelta multipla');
+    clk(W.document.querySelector('.chipb.ev[data-v="shock"]')); await sleep(50);
+    log(!v1_evIn.value.split(',').includes('shock'), 'giornata: un secondo tocco lo toglie');
+    W.location.hash = '#/'; await sleep(150);
+    log(txt(W, '#view').includes('Rivalutazione dopo evento') && all(W, '.pt .mini i').length >= 10 && !txt(W, '#view').includes('Prova con un paziente simulato'), 'home: striscia delle v1_fasi e avviso di rivalutazione sul paziente; il pulsante del simulato non compare se c\'è già');
+    DB().patients = []; W.eval('save()'); W.location.reload(); await sleep(400); W = frame.contentWindow;
+    log(txt(W, '#view').includes('Prova con un paziente simulato'), 'home vuota: pulsante «Prova con un paziente simulato»');
+    clk(W.document.querySelector('[data-act=demo]')); await sleep(250);
+    log(W.location.hash === '#/p/demo-sah' && DB().patients.length === 1 && DB().patients[0].demo === true, 'pulsante del paziente simulato: crea ESEMPIO-SAH e apre il cruscotto');
+
+
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------
     W.localStorage.setItem('nutrineuro.v1', JSON.stringify({ version: 2, lastBackup: null, settings: {}, patients: [window.demoPatient] }));
     W.location.reload(); await sleep(400); W = frame.contentWindow;
-    for (const [nome, h] of [['home', '#/'], ['riepilogo', '#/p/demo1'], ['giornate', '#/p/demo1/giornate'], ['grafici', '#/p/demo1/grafici'],
-         ['profilo', '#/p/demo1/profilo'], ['modifica', '#/p/demo1/edit'], ['giornata', '#/p/demo1/d/7'], ['parametri', '#/settings']]) {
+    for (const [nome, h] of [['home', '#/'], ['cruscotto', '#/p/demo1'], ['giornate', '#/p/demo1/giornate'], ['nutrizione', '#/p/demo1/nutrizione'], ['calorimetria', '#/p/demo1/calorimetria'], ['esami', '#/p/demo1/esami'], ['muscolo', '#/p/demo1/muscolo'],
+         ['profilo', '#/p/demo1/profilo'], ['modifica', '#/p/demo1/edit'], ['giornata', '#/p/demo1/d/7'], ['parametri', '#/settings'], ['regole', '#/regole']]) {
       W.location.hash = h; await sleep(150);
       const de = W.document.documentElement;
       log(de.scrollWidth <= W.innerWidth, `larghezza ${nome}: ${de.scrollWidth}px <= ${W.innerWidth}px`);

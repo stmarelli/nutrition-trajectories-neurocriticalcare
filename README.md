@@ -17,14 +17,25 @@ I dati non si sincronizzano da soli tra telefono e computer o tra colleghi: si u
 
 Giornata rapida: i dati essenziali (fase, REE stimato dal ventilatore con VO₂ e VCO₂ calcolate passo per passo da volume corrente, frequenza, EtCO₂ e PaCO₂, nutrizione, bilancio azotato, PCR, urea/creatinina, fosforo, tolleranza) con calcoli e decisione che si aggiornano mentre scrivi; i campi hanno più/meno e mostrano il valore di ieri. Giornata completa: tutti i campi; i due modi usano gli stessi dati e si può passare dall'uno all'altro. «Calcolo rapido» dalla home: REE, bilancio azotato, UCR e kcal/kg senza salvare nulla.
 
-Navigazione in basso nelle pagine del paziente: Oggi (cruscotto, decisione di oggi, cosa guardare e lettura metabolica), Andamento (Tendenze e consigli, Grafici), Giornate, Misure (calorimetria ed ecografia secondo il protocollo di studio) e Profilo (anagrafica, NUTRIC, rischio di rialimentazione, target). Il pulsante + apre direttamente la giornata successiva in versione rapida; toccando il numero della giornata si salta a un'altra.
+Pagine del paziente (barra in basso sul telefono, schede in alto sul computer): **Cruscotto** (fase di oggi, traiettoria giorno per giorno con fasi, eventi, calorimetria, ecografia e prelievi, decisione su energia e proteine, ultimo livello tollerato e risposta all'ultimo aumento, segnali di oggi, prossime misure, fenotipo del paziente), **Nutrizione** (energia e proteine erogate giorno per giorno contro REE, prescritto e obiettivo della fase, con la quota non nutrizionale di propofol, glucosio e citrato, via, ore di sospensione e motivo, tolleranza gastrointestinale, deficit cumulativo e riepilogo per fase), **Calorimetria**, **Esami** (trend e consigli di tendenza), **Muscolo** (ecografia del quadricipite), **Giornate** e **Profilo**. Il Cruscotto segue le cinque domande della nutrizione di precisione: chi è il paziente, in che fase si trova, che cosa spende e che cosa tollera, che cosa prescrivere, come verificare.
+
+Fasi: **Acuta**, **Subacuta**, **Recupero**, proposte dai dati e confermate da te. Per avanzare di fase tutti i marcatori disponibili (noradrenalina, SOFA, PCR, urea/creatinina, insulina, bilancio azotato, fosforo, tolleranza gastrointestinale) devono essere concordi per più giorni consecutivi (Parametri, predefinito 2); il peggioramento è immediato e un singolo biomarcatore non basta per tornare indietro. Il «cancello di prontezza metabolica» nel Cruscotto mostra giorno per giorno questa concordanza (ipotesi nuova, da osservare nei pazienti). Un evento acuto (shock, sepsi, intervento, ipertensione endocranica, peggioramento respiratorio…) in un paziente che stava migliorando è un **rientro in fase acuta**: l'app propone di tornare all'ultimo livello tollerato, mostra le voci da rivalutare (nuova calorimetria, fosforo, PCR, bilancio azotato) e si spunta da sola quando inserisci i dati. Il REE di riferimento è quello misurato nella giornata o, altrimenti, l'ultimo REE misurato del paziente (finché è recente e senza eventi acuti dopo); solo in mancanza di misure si usano 25 kcal/kg.
+
+Per provare tutto senza inserire dati: «Prova con un paziente simulato» nella Home, oppure l'indirizzo dell'app seguito da `?demo` (14 giorni di una emorragia subaracnoidea con shock settico al giorno 10).
 
 ## Struttura del repository
 
-- `index.html`: tutta l'app (schema dei campi, calcoli, lettura metabolica, tendenze, grafici, viste).
+- `index.html`: schema dei campi, calcoli (REE, bilancio azotato, UCR), lettura metabolica, tendenze, grafici e schede della giornata.
+- `assets/traj.js`: fasi, eventi e rientro, tolleranza metabolica, ultimo livello tollerato, risposta all'ultimo aumento, decisione, rivalutazione, prossime misure e grafico della traiettoria.
+- `assets/pages.js`: home, struttura del paziente, Cruscotto e paziente simulato.
+- `assets/gi.js`: focus gastrointestinale (ristagno, vomito, distensione, diarrea) con passi del protocollo di reparto e letteratura.
+- `assets/regole.js`: scheda «Regole e letteratura» (fase, cancello, decisione con etichette e fonti).
+- `assets/nutrizione.js`: pagina Nutrizione fornita (grafico, riepilogo per fase, letture dell'andamento, deficit cumulativo).
+- `assets/styles.css`: aspetto dell'app (palette dell'icona, tema chiaro e scuro).
 - `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`: servono per installarla sul telefono e usarla offline.
 - `docs/Revisione_consigli_tendenza.md`: tutte le regole di tendenza con soglie, testo mostrato e fonti, per la revisione.
-- `fonts/`: il carattere Inter (licenza SIL Open Font License 1.1, testo in `fonts/Inter-OFL.txt`), incluso nell'app per funzionare anche offline.
+- `docs/Regole_fase_e_decisione.md`: le regole di fase, rientro, tolleranza metabolica e decisione con le fonti, per la revisione.
+- `fonts/`: i caratteri Inter (testo e campi) e Bricolage Grotesque (titoli), con licenza SIL Open Font License 1.1 (`fonts/Inter-OFL.txt`), inclusi nell'app per funzionare anche offline.
 - `tests/test.html`: verifiche automatiche (formule, regole, schede, salvataggio).
 
 ## Verifiche automatiche

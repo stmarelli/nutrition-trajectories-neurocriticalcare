@@ -1,8 +1,8 @@
 /* Service worker di Nutrition Trajectories in NeuroCriticalCare: tiene una copia dei file dell'app per usarla offline.
    Con la rete disponibile scarica sempre la versione più recente; senza rete usa la copia salvata.
    Non tocca i dati dei pazienti (stanno in localStorage, non qui). */
-const CACHE = 'nutrition-trajectories-v0.8';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './fonts/inter-latin-wght-normal.woff2'];
+const CACHE = 'nutrition-trajectories-v1.0';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './assets/styles.css', './assets/traj.js', './assets/pages.js', './assets/nutrizione.js', './assets/gi.js', './assets/regole.js', './fonts/inter-latin-wght-normal.woff2', './fonts/BricolageGrotesque-var.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

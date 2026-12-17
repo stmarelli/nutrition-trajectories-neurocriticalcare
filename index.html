@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--
   Nutrition Trajectories in NeuroCriticalCare — gestione nutrizionale personalizzata del paziente neuro-rianimatorio
-  Versione 0.6: navigazione in basso, giornata rapida e completa, stima guidata di VO₂/VCO₂, calcolatore al volo, assistente di fase e decisione, scheda giornaliera completa,
-  calcoli automatici (REE/VO2, bilancio azotato, UCR), cruscotto, grafici e "lettura metabolica" con
-  forza dell'evidenza e razionale fisiopatologico per ogni suggerimento.
+  Versione 1.0: pagine Cruscotto, Nutrizione, Calorimetria, Esami e Muscolo; fasi Acuta/Subacuta/Recupero con rientro dopo eventi acuti; tolleranza metabolica;
+  ultimo livello tollerato; giornata rapida e completa; calcoli automatici (REE/VO2, bilancio azotato, UCR); "lettura metabolica" con
+  forza dell'evidenza e razionale fisiopatologico per ogni suggerimento. Codice in assets/ (traj.js, pages.js) e stile in assets/styles.css.
 
   USO PERSONALE. Tutti i dati restano nel browser di QUESTO dispositivo (localStorage): nessun server,
   nessun invio in rete. I pazienti sono identificati solo da un codice fittizio; non si salvano date di
@@ -30,247 +30,35 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <title>Nutrition Trajectories in NeuroCriticalCare</title>
-<style>
-  /* Colori come variabili: tema chiaro/scuro automatico secondo il sistema */
-  :root{
-    --bg:#f3f6f6; --card:#ffffff; --ink:#14201f; --muted:#5b6b69; --line:#d9e2e1;
-    --brand:#0f766e; --brand-ink:#ffffff;
-    --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --info:#4338ca;
-    --ok-bg:#dcfce7; --warn-bg:#fef3c7; --bad-bg:#fee2e2; --info-bg:#e0e7ff;
-    --c1:#0f766e; --c2:#b45309; --c3:#4338ca; --band:rgba(15,118,110,.13);
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#0e1514; --card:#162120; --ink:#e6efee; --muted:#9db0ad; --line:#263a38;
-      --brand:#2dd4bf; --brand-ink:#04211e;
-      --ok:#4ade80; --warn:#fbbf24; --bad:#f87171; --info:#a5b4fc;
-      --ok-bg:#12351f; --warn-bg:#3a2c0a; --bad-bg:#3d1717; --info-bg:#222a52;
-      --c1:#2dd4bf; --c2:#fbbf24; --c3:#a5b4fc; --band:rgba(45,212,191,.16);
-    }
-  }
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;
-       padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--brand);color:var(--brand-ink)}
-  .top h1{margin:0;font-size:1.1rem;font-weight:650;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .back{color:inherit;text-decoration:none;font-size:1.8rem;line-height:1;padding:0 8px 4px 0}
-  main{max-width:680px;margin:0 auto;padding:14px 16px calc(24px + env(safe-area-inset-bottom))}
-  footer{max-width:680px;margin:0 auto;padding:0 16px calc(24px + env(safe-area-inset-bottom));color:var(--muted);font-size:.78rem;text-align:center}
-  h2{font-size:.95rem;margin:20px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-  h3{font-size:1rem;margin:0 0 8px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
-  .item{display:block;text-decoration:none;color:inherit}
-  .item b{font-size:1.05rem}
-  .muted{color:var(--muted);font-size:.9rem}
-  .hint{font-size:.8rem;color:var(--muted);margin:5px 0 0}
-  .note{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:.88rem;margin:0 0 12px}
-  .btn{display:block;width:100%;text-align:center;text-decoration:none;font:inherit;font-weight:600;padding:12px 16px;margin:0 0 10px;
-       border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-  .btn.primary{background:var(--brand);color:var(--brand-ink);border-color:transparent}
-  .btn.danger{color:var(--bad)}
-  .btns{display:flex;gap:8px;flex-wrap:wrap}
-  .btns .btn{flex:1 1 140px;margin:0}
-  label{display:block;font-size:.88rem;color:var(--muted);margin:12px 0 4px}
-  input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-  .inline{display:flex;gap:8px} .inline .btn{width:auto;margin:0;white-space:nowrap}
-  details.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 14px 12px;margin:0 0 12px}
-  details.sec>summary{cursor:pointer;font-weight:650;padding:10px 0}
-  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
-  th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-  th:first-child,td:first-child{text-align:left}
-  th{color:var(--muted);font-weight:600;font-size:.78rem}
-  tbody tr{cursor:pointer}
-  dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}
-  dt{color:var(--muted)} dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-  .ref{font-weight:700}
-  /* schede di navigazione del paziente */
-  .tabs{display:flex;gap:4px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;overflow-x:auto;scrollbar-width:none}
-  .tabs::-webkit-scrollbar{display:none}
-  .tabs a{flex:1 0 auto;text-align:center;text-decoration:none;color:var(--muted);font-weight:600;font-size:.8rem;padding:8px 11px;border-radius:9px;white-space:nowrap}
-  .tabs a.on{background:var(--brand);color:var(--brand-ink)}
-  /* cruscotto */
-  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
-  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;border-left-width:5px}
-  .tile .lab{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
-  .tile .val small{font-size:.55em;color:var(--muted)}
-  .tile .val{font-size:1.5rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
-  .tile .sub{font-size:.8rem;color:var(--muted)}
-  .tile.ok{border-left-color:var(--ok)} .tile.warn{border-left-color:var(--warn)} .tile.bad{border-left-color:var(--bad)} .tile.info{border-left-color:var(--line)}
-  .tile .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .ring-bg{fill:none;stroke:var(--line);stroke-width:7} .ring-fg{fill:none;stroke-width:7;stroke-linecap:round}
-  .ring-fg.ok{stroke:var(--ok)} .ring-fg.warn{stroke:var(--warn)} .ring-fg.bad{stroke:var(--bad)} .ring-fg.info{stroke:var(--muted)}
-  .ring-t{fill:var(--ink);font-size:15px;font-weight:700}
-  .spark{stroke:var(--c1);fill:none;stroke-width:2} .spark-dot{fill:var(--c1)}
-  .chip{display:inline-block;font-size:.74rem;font-weight:650;padding:2px 8px;border-radius:99px;background:var(--info-bg);color:var(--info);margin:0 4px 4px 0}
-  .chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.warn{background:var(--warn-bg);color:var(--warn)} .chip.bad{background:var(--bad-bg);color:var(--bad)}
-  /* lettura metabolica */
-  details.ins{background:var(--card);border:1px solid var(--line);border-left-width:5px;border-radius:12px;padding:2px 12px 10px;margin:0 0 10px}
-  details.ins.ok{border-left-color:var(--ok)} details.ins.warn{border-left-color:var(--warn)} details.ins.bad{border-left-color:var(--bad)} details.ins.info{border-left-color:var(--info)}
-  details.ins>summary{cursor:pointer;font-weight:620;padding:9px 0 6px;font-size:.95rem}
-  details.ins p{margin:6px 0;font-size:.9rem}
-  details.ins .chips{margin-top:2px}
-  .src{font-size:.78rem;color:var(--muted)}
-  /* grafici */
-  .chart svg{width:100%;height:auto;display:block}
-  .chart .ax{stroke:var(--line);stroke-width:1} .chart .gl{stroke:var(--line);stroke-width:.6;opacity:.6}
-  .chart text{fill:var(--muted);font-size:9.5px}
-  .chart .s1{stroke:var(--c1);fill:var(--c1)} .chart .s2{stroke:var(--c2);fill:var(--c2)} .chart .s3{stroke:var(--c3);fill:var(--c3)}
-  .chart polyline{fill:none !important;stroke-width:2.2;stroke-linejoin:round} .chart circle{stroke:var(--card);stroke-width:1.5;cursor:pointer}
-  .chart .dash{stroke-dasharray:5 4} .chart .rl{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
-  .chart .band{fill:var(--band)} .chart .area{stroke:none}
-  .chart .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
-  .chart .tip{min-height:1.3em;font-size:.82rem;color:var(--ink)}
-  .legend{font-size:.76rem;color:var(--muted)} .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 8px;vertical-align:-1px}
-  .i1{background:var(--c1)} .i2{background:var(--c2)} .i3{background:var(--c3)}
-  .calc dt.sm,.calc dd.sm{font-size:.82rem}
-  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .chk{margin:6px 0 0;padding-left:18px;font-size:.88rem} .chk li{margin:5px 0}
-  td small{color:var(--muted)}
-
-  /* ===== v0.5: aspetto rinnovato (aggiunto in coda: sovrascrive le regole precedenti) ===== */
-  :root{ --bg:#eef5f3; --soft:#f4f9f8; --line:#d6e4e1; --brand:#0d9488; --brand2:#2dd4bf; --brand-soft:#d5f2ee; --glass:rgba(255,255,255,.9);
-         --shadow:0 1px 2px rgba(16,32,30,.06),0 8px 22px rgba(16,32,30,.07); --r:18px; }
-  @media (prefers-color-scheme: dark){ :root{ --bg:#0a1211; --soft:#0f1a19; --line:#233836; --brand:#2dd4bf; --brand2:#5eead4; --brand-soft:#123b36; --glass:rgba(19,32,31,.9);
-         --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 26px rgba(0,0,0,.35); } }
-  body{background:var(--bg);font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  body.has-live main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
-  body.has-live footer{display:none}
-  .top{background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 4px 18px rgba(8,56,106,.28)}
-  .back{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.24);padding:0;font-size:1.5rem}
-  main{animation:fade .3s ease} @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  .card,details.sec,.tile{border-radius:var(--r);box-shadow:var(--shadow)}
-  .btn{border-radius:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s} .btn:active{transform:scale(.98)}
-  .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 6px 16px rgba(8,56,106,.32)}
-  .btn.sm{width:auto;padding:8px 14px;margin:0;font-size:.85rem}
-  input,select{border-radius:14px;border-width:1.5px;background:var(--soft)}
-  .ic{flex:none;vertical-align:middle}
-  .ig{display:flex;align-items:stretch;background:var(--soft);border:1.5px solid var(--line);border-radius:14px;overflow:hidden}
-  .ig:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
-  .ig input{border:0;background:transparent;text-align:center;font-weight:700;font-size:17px;padding:12px 2px;min-width:0;flex:1;border-radius:0;box-shadow:none;font-variant-numeric:tabular-nums}
-  .ig input::placeholder{color:var(--muted);font-weight:500;opacity:.7}
-  .stp{width:48px;border:0;background:transparent;color:var(--brand);font-size:1.5rem;font-weight:600;cursor:pointer;line-height:1} .stp:active{background:var(--brand-soft)}
-  .chips-row{display:flex;flex-wrap:wrap;gap:8px}
-  .chipb{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:10px 15px;font:inherit;font-size:.92rem;font-weight:650;cursor:pointer;transition:all .15s} .chipb:active{transform:scale(.96)}
-  .chipb.on{background:linear-gradient(135deg,var(--brand),var(--brand2));border-color:transparent;color:var(--brand-ink);box-shadow:0 5px 14px rgba(8,56,106,.32)}
-  label .u{color:var(--muted);font-weight:500}
-  details.sec>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer;font-weight:720}
-  details.sec>summary::-webkit-details-marker{display:none}
-  details.sec>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .2s;margin-left:4px;flex:none}
-  details.sec[open]>summary::after{transform:rotate(-135deg)}
-  details.sub{margin:14px 0 0;border-top:1px dashed var(--line);padding-top:4px} details.sub>summary{cursor:pointer;color:var(--brand);font-weight:700;font-size:.88rem;padding:8px 0}
-  .sic{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--brand-soft);color:var(--brand);flex:none} .stl{flex:1}
-  .bdg{font-size:.72rem;font-weight:760;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--muted);border:1px solid var(--line)} .bdg.full{background:var(--ok-bg);color:var(--ok);border-color:transparent}
-  .dayhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px} .dayhead b{font-size:1.2rem}
-  .pill{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 12px;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:none}
-  .seg{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:0 0 14px}
-  .seg a,.seg button{flex:1;text-align:center;text-decoration:none;color:var(--muted);font:inherit;font-weight:700;font-size:.9rem;padding:9px 4px;border:0;background:transparent;border-radius:11px;cursor:pointer}
-  .seg .on{background:var(--brand);color:var(--brand-ink);box-shadow:0 4px 12px rgba(8,56,106,.3)}
-  .livebar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line)}
-  .livebar .in{display:flex;align-items:center;gap:10px;width:100%;max-width:656px}
-  .lm{flex:1;text-align:center;min-width:0} .lm span{display:block;font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700} .lm b{font-size:1.05rem;font-variant-numeric:tabular-nums}
-  .livebar .btn{width:auto;margin:0;flex:none;padding:13px 24px}
-  /* decisione e fase */
-  .deccard{border-width:1.5px}
-  .decgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
-  .dec{border-radius:16px;padding:12px;background:var(--soft);border:1.5px solid var(--line)}
-  .dec.ok{border-color:var(--ok)} .dec.warn{border-color:var(--warn)} .dec.bad{border-color:var(--bad)}
-  .dh{display:flex;align-items:center;gap:10px} .dn{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:760}
-  .arr{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;font-size:1.1rem;font-weight:800;color:#fff;background:var(--muted);flex:none}
-  .dec.ok .arr{background:var(--ok)} .dec.warn .arr{background:var(--warn)} .dec.bad .arr{background:var(--bad)}
-  .dx{font-size:.84rem;margin:8px 0 6px} .dm{list-style:none;margin:0;padding:0;font-size:.8rem} .dm li{padding:2px 0}
-  .m-vai{color:var(--ok)} .m-stop{color:var(--bad)} .m-info{color:var(--muted)}
-  @media (max-width:430px){ .decgrid{grid-template-columns:1fr} }
-  .fase{background:var(--soft);border:1.5px dashed var(--brand);border-radius:16px;padding:14px;margin:14px 0 0}
-  .fh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:720;font-size:.9rem;margin-bottom:8px;color:var(--brand)}
-  .fbig{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px} .fbig b{font-size:1.1rem}
-  .fcrit{list-style:none;margin:0;padding:0} .fcrit li{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;padding:4px 0}
-  .ft{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:.7rem;font-weight:800;color:#fff}
-  .f0 .ft{background:var(--bad)} .f1 .ft{background:var(--info)} .f2 .ft{background:var(--ok)} .f3 .ft{background:var(--warn)}
-  .chip.mute{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
-  ol.steps{margin:8px 0;padding-left:20px;font-size:.88rem} .steps li{margin:7px 0}
-  /* ===== v0.6: navigazione in basso, home, banner ===== */
-  body.has-nav main{padding-bottom:calc(112px + env(safe-area-inset-bottom))} body.has-nav footer{display:none}
-  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 55%,transparent)}
-  .bnav .in{display:flex;gap:2px;width:100%;max-width:560px;background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:24px;padding:6px;box-shadow:var(--shadow)}
-  .bnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:18px;text-decoration:none;color:var(--muted);font-size:.68rem;font-weight:700;transition:all .15s}
-  .bnav a.on{background:var(--brand-soft);color:var(--brand)}
-  .fab{position:fixed;right:18px;bottom:calc(100px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;z-index:31;display:grid;place-items:center;cursor:pointer;color:var(--brand-ink);
-       background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 10px 26px rgba(8,56,106,.5);transition:transform .15s} .fab:active{transform:scale(.92)}
-  .av{display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:780;flex:none;background:hsl(var(--h) 52% 42%);box-shadow:0 4px 12px hsl(var(--h) 52% 42% / .4)}
-  .banner{display:flex;align-items:center;gap:14px;margin:0 0 14px} .bn-t{font-size:1.3rem;font-weight:780;line-height:1.15} .bn-c{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-  .hero{border-radius:24px;padding:20px;margin:0 0 16px;color:var(--brand-ink);background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 12px 30px rgba(8,56,106,.35)}
-  .hero h2{margin:0 0 2px;font-size:1.5rem;color:inherit;text-transform:none;letter-spacing:0} .hero p{margin:0 0 14px;opacity:.92;font-size:.92rem}
-  .hero .btns{gap:10px} .hero .btn{background:rgba(255,255,255,.95);color:#0a3a6c;border:0;margin:0;box-shadow:none}
-  .pt{display:flex;align-items:center;gap:14px;transition:transform .12s} .pt:active{transform:scale(.985)}
-  .pt-b{flex:1;min-width:0} .pt-b b{font-size:1.05rem} .pt-s{margin-top:4px}
-  .dotst{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none} .dotst.ok{background:var(--ok)} .dotst.info{background:var(--info)} .dotst.warn{background:var(--warn)} .dotst.bad{background:var(--bad)}
-  .empty{text-align:center;padding:26px 10px;color:var(--muted)}
-  [hidden]{display:none!important}
-  .dayno{background:none;border:0;font:inherit;font-size:1.2rem;font-weight:780;color:var(--ink);cursor:pointer;border-bottom:2px dotted var(--muted);padding:0 2px}
-  .top h1{white-space:normal;line-height:1.2;font-size:1.02rem}
-
-  /* ===== v0.7: palette ricavata dall'illustrazione (blu navy e azzurri, accenti verde e arancio) + carattere Inter ===== */
-  @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/inter-latin-wght-normal.woff2") format("woff2")}
-  :root{
-    --bg:#eef4fa; --card:#ffffff; --soft:#f3f8fd; --ink:#0b2442; --muted:#53708c; --line:#d3e1ef; --glass:rgba(255,255,255,.9);
-    --brand:#0a477f; --brand2:#2a76b9; --brand-ink:#ffffff; --brand-soft:#dbe9f7;
-    --hdr1:#08386a; --hdr2:#2a76b9; --hdr-ink:#ffffff;
-    --ok:#2f7d32; --warn:#b45309; --bad:#b91c1c; --info:#5b5bd6;
-    --ok-bg:#e0f2e1; --warn-bg:#fdf0d5; --bad-bg:#fde4e1; --info-bg:#e6e6fb;
-    --c1:#1f6fb4; --c2:#e8912d; --c3:#4da136; --band:rgba(31,111,180,.14);
-    --shadow:0 1px 2px rgba(8,56,104,.07),0 8px 22px rgba(8,56,104,.09);
-  }
-  @media (prefers-color-scheme: dark){ :root{
-    --bg:#08131f; --card:#0f2236; --soft:#0b1b2c; --ink:#e7f0fa; --muted:#93abc4; --line:#1f3550; --glass:rgba(15,34,54,.9);
-    --brand:#7dbcf2; --brand2:#a8d3f7; --brand-ink:#06182b; --brand-soft:#12304e;
-    --hdr1:#0d4a85; --hdr2:#2f7fc4; --hdr-ink:#ffffff;
-    --ok:#6fcf74; --warn:#f5b04a; --bad:#f48a80; --info:#a3a3f5;
-    --ok-bg:#12331a; --warn-bg:#3a2a0c; --bad-bg:#3b1a17; --info-bg:#232358;
-    --c1:#6fb3ee; --c2:#f5a742; --c3:#7fcf5f; --band:rgba(111,179,238,.16);
-    --shadow:0 1px 2px rgba(0,0,0,.45),0 10px 26px rgba(0,0,0,.4);
-  } }
-  body{background:var(--bg) radial-gradient(900px 340px at 50% -80px,var(--brand-soft),transparent 72%) no-repeat;
-       font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.5;letter-spacing:-.003em;font-variant-numeric:normal;-webkit-font-smoothing:antialiased}
-  .top,.hero{background:linear-gradient(135deg,var(--hdr1),var(--hdr2));color:var(--hdr-ink)}
-  .btn.primary,.chipb.on,.fab,.seg .on{background:linear-gradient(135deg,var(--hdr1),var(--hdr2));color:var(--hdr-ink);border-color:transparent}
-  .hero .btn{background:rgba(255,255,255,.96);color:#0a3a6c}
-  /* compilazione più facile: etichette nitide, numeri grandi e a larghezza fissa, tasti più ampi */
-  label{font-weight:600;font-size:.88rem;color:var(--muted)}
-  input,select{font-size:17px}
-  .ig input{font-size:19px;font-weight:650;letter-spacing:0}
-  .stp{width:54px;font-size:1.6rem}
-  .chipb{font-size:.95rem;padding:11px 16px}
-  h2{font-weight:700} .tile .val,.bn-t,.dayhead b,.dayno{font-weight:750}
-  /* logo dell'app in alto a destra: piccolo, tondo, discreto (torna alla home) */
-  .logo{flex:none;display:block;width:36px;height:36px;border-radius:50%;overflow:hidden;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.18);margin-left:4px}
-  .logo img{display:block;width:100%;height:100%}
-  @media (min-width:900px){ .logo{width:40px;height:40px} }
-  .spark{vector-effect:non-scaling-stroke} .spark-end{stroke:var(--c1);stroke-width:6;stroke-linecap:round;vector-effect:non-scaling-stroke}
-</style>
+<link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-<header class="top">
+<header class="top"><div class="in">
   <a id="back" class="back" href="#/" hidden>‹</a>
-  <h1 id="title">Nutrition Trajectories in NeuroCriticalCare</h1>
-  <a class="logo" href="#/" data-act="goSave" data-to="#/" aria-label="Home"><img src="icon-192.png" alt="" width="36" height="36"></a>
-</header>
-<main id="view"></main>
+  <h1><span id="title">Nutrition Trajectories</span><span class="sub" id="sub"></span></h1>
+  <a class="pchip" id="pchip" href="#/" hidden></a>
+  <a class="logo" href="#/" data-act="goSave" data-to="#/" aria-label="Home"><img src="icon-192.png" alt="" width="38" height="38"></a>
+</div></header>
 <div id="nav"></div>
+<main id="view"></main>
 <footer>
-  Nutrition Trajectories in NeuroCriticalCare v0.8 · strumento personale di supporto, non sostituisce il giudizio clinico<br>
+  Nutrition Trajectories in NeuroCriticalCare v1.0 · strumento personale di supporto, non sostituisce il giudizio clinico<br>
   Dati salvati solo su questo dispositivo
 </footer>
 <input id="file" type="file" accept="application/json,.json" hidden>
 
+<script src="assets/traj.js"></script>
+<script src="assets/pages.js"></script>
+<script src="assets/nutrizione.js"></script>
+<script src="assets/gi.js"></script>
+<script src="assets/regole.js"></script>
 <script>
 'use strict';
 
 /* =====================================================================
    1. COSTANTI, SCHEMA DEI CAMPI, RIFERIMENTI
    ===================================================================== */
-const VERSION = '0.8';
+const VERSION = '1.0';
 const KEY = 'nutrineuro.v1';                        // chiave di salvataggio (invariata: i dati della v0.1 restano leggibili)
 const U2N = 2 * 14.007 / 60.056;                    // g di azoto per g di urea (≈ 0,4665)
 
@@ -278,8 +66,10 @@ const SESSO = ['M', 'F'];
 const DIAGNOSI = ['TBI', 'Emorragia subaracnoidea', 'Emorragia intracerebrale', 'Ictus ischemico',
                   'Post-craniotomia (tumore)', 'Trauma midollare', 'Altro'];
 const VIE = ['Digiuno', 'PO', 'SNG', 'SND', 'PEG/PEJ', 'NP', 'NE + NP'];
+// Perché la nutrizione si ferma (chiave, etichetta): spiega la differenza tra prescritto ed erogato
+const MOTIVI_SOSP = [['proc', 'Procedura o digiuno pre-operatorio'], ['gi', 'Intolleranza gastrointestinale'], ['emod', 'Instabilità emodinamica'], ['acc', 'Problema di sonda o accesso'], ['altro', 'Altro']];
 // Fasi metaboliche: definite dalla fisiologia e dalla traiettoria clinica, non dal giorno di ricovero (van Zanten 2026, tab. 3)
-const FASI = ['Instabilità acuta', 'Transizione verso stabilità', 'Recupero', 'Deterioramento / nuovo stress'];
+const FASI = NT.FASI;      // Acuta, Subacuta, Recupero: un peggioramento dopo la stabilità è un rientro in Acuta (vedi assets/traj.js)
 const GRAVITA = ['Assente', 'Moderato', 'Severo'];
 
 // Ecografia del quadricipite (protocollo di misura): 3 immagini per lato; ogni immagine ha spessore RF, spessore VI e area RF
@@ -287,9 +77,9 @@ const ECO_LATI = [['d', 'Coscia destra'], ['s', 'Coscia sinistra']];
 const ECO_MIS = [['rf', 'Spessore retto femorale', 'mm', 3, 40], ['vi', 'Spessore vasto intermedio', 'mm', 3, 50], ['csa', 'Area retto femorale', 'cm²', 0.5, 20]];
 const ECO_FIELDS = ECO_LATI.flatMap(([s, ln]) => ECO_MIS.flatMap(([m, ml, u, mn, mx]) =>
   [1, 2, 3].map(i => ({ k: `e${s}_${m}${i}`, l: `${ln} · ${ml} · immagine ${i}`, u, min: mn, max: mx, step: 0.01 }))));
-// Finestre del protocollo di misura in giorni di terapia intensiva (il follow-up a 6 mesi è il giorno 180, finestra 150–210)
+// Finestre del protocollo di misura in giorni di terapia intensiva
 const FIN_CAL = [['G3', 3, 4], ['G7', 6, 8], ['G10', 9, 11], ['G14', 13, 15]];
-const FIN_ECO = [['G3–5', 3, 5], ['G10–14', 10, 14], ['6 mesi', 150, 210]];
+const FIN_ECO = [['G3–5', 3, 5], ['G10–14', 10, 14]];
 
 // Scheda giornaliera, divisa in sezioni. t: 'num' | 'sel'; s = etichetta breve (per i messaggi "mancano…")
 const GROUPS = [
@@ -297,16 +87,23 @@ const GROUPS = [
     { k: 'nora', l: 'Noradrenalina', u: 'µg/kg/min', min: 0, max: 5, step: 0.01, inc: 0.01, s: 'noradrenalina' },
     { k: 'sofa', l: 'SOFA del giorno', u: 'punti', min: 0, max: 24, step: 1, inc: 1, s: 'SOFA' },
     { k: 'mobil', l: 'Mobilizzazione', t: 'sel', opts: ['Nessuna', 'Passiva', 'Attiva'], s: 'mobilizzazione' },
-    { k: 'infez', l: 'Nuova infezione, chirurgia o shock oggi', t: 'sel', opts: ['No', 'Sì'] },
+    { k: 'cosc', l: 'Stato di coscienza', t: 'sel', opts: ['Sedazione profonda o coma', 'Risvegliabile', 'Sveglio e collaborante'], hint: 'Segnale di fase (Arabi 2026; van Zanten 2026): sedazione profonda e coma in fase acuta, risveglio e collaborazione verso il recupero.' },
+    { k: 'ev', l: 'Eventi acuti di oggi', t: 'multi', opts: NT.EVENTI, hint: 'Scegli quelli avvenuti oggi, anche più di uno. Un evento in un paziente che stava migliorando fa rientrare in fase acuta: l\'app propone di tornare all\'ultimo livello tollerato e di rivalutare.' },
+    { k: 'temp', l: 'Temperatura massima del giorno', u: '°C', min: 33, max: 42, step: 0.1, inc: 0.1, s: 'temperatura' },
     { k: 'crrt', l: 'Terapia sostitutiva renale continua (CRRT)', t: 'sel', opts: ['No', 'Sì'] },
+    { k: 'aki', l: 'Danno renale acuto (AKI, criteri KDIGO)', t: 'sel', opts: ['No', 'Sì, senza CRRT', 'Sì, CRRT pianificata o in corso'], hint: 'Con AKI senza CRRT (né pianificata) l\'app limita le proteine a 0,8 g/kg/die (Stoppe, Lee, Arabi 2026; Wischmeyer 2023). Se la CRRT è pianificata o in corso il limite non si applica.' },
     { k: 'propofol', l: 'Propofol 1% infuso', u: 'ml/die', min: 0, max: 3000, inc: 50, hint: 'Calorie non nutrizionali: contate nell\'energia totale (1,1 kcal/ml).' },
     { k: 'bilancio', l: 'Bilancio idrico netto', u: 'ml/die', min: -10000, max: 10000, inc: 100 },
-    { k: 'fase', l: 'Fase metabolica', t: 'sel', opts: FASI, hint: 'La decidi tu: l\'assistente propone una fase dai dati inseriti, secondo le caratteristiche descritte in letteratura.' },
+    { k: 'fase', l: 'Fase metabolica', t: 'sel', opts: FASI, hint: 'La decidi tu: l\'app propone una fase dai dati inseriti (acuta, subacuta, recupero), secondo le caratteristiche descritte in letteratura.' },
   ]},
   { id: 'nutri', title: 'Nutrizione erogata', open: true, fields: [
     { k: 'via', l: 'Via di nutrizione', t: 'sel', opts: VIE },
     { k: 'kcal', l: 'Energia da nutrizione', u: 'kcal/die', min: 0, max: 6000, inc: 50, s: 'Energia' },
     { k: 'prot', l: 'Proteine erogate', u: 'g/die', min: 0, max: 400, inc: 5, s: 'Proteine' },
+    { k: 'kcal_presc', l: 'Energia prescritta (facoltativa)', u: 'kcal/die', min: 0, max: 6000, inc: 50, hint: 'Serve a vedere quanto della prescrizione arriva davvero al paziente (interruzioni, intolleranza).' },
+    { k: 'prot_presc', l: 'Proteine prescritte (facoltativa)', u: 'g/die', min: 0, max: 400, inc: 5 },
+    { k: 'sosp_h', l: 'Ore di sospensione della nutrizione', u: 'h/die', min: 0, max: 24, step: 1, inc: 1, hint: 'Ore in cui la nutrizione è stata ferma (procedure, digiuno, intolleranza, problemi di sonda). Spiega perché l\'erogato è sotto il prescritto.' },
+    { k: 'sosp_m', l: 'Motivo della sospensione', t: 'multi', opts: MOTIVI_SOSP },
     { k: 'gluc', l: 'Glucosio da infusioni e diluenti', u: 'g/die', min: 0, max: 1500, hint: 'Calorie non nutrizionali: contate nell\'energia totale (3,4 kcal/g).' },
     { k: 'citr', l: 'Citrato della CRRT infuso (valore lordo)', u: 'mmol/die', min: 0, max: 2000, hint: 'Energia lorda 0,59 kcal/mmol; l\'apporto netto è minore perché una quota (20–50%) esce nell\'effluente.' },
   ]},
@@ -372,6 +169,7 @@ const GROUPS = [
   { id: 'gli', title: 'Glicemia e insulina', open: false, fields: [
     { k: 'glic_media', l: 'Glicemia media del giorno', u: 'mg/dl', min: 30, max: 700 },
     { k: 'glic_max', l: 'Glicemia massima del giorno', u: 'mg/dl', min: 30, max: 900 },
+    { k: 'ins_h', l: 'Insulina: velocità massima nelle 24 h', u: 'UI/h', min: 0, max: 30, step: 0.5, inc: 0.5, s: 'insulina (UI/h)', hint: 'Serve alla tolleranza metabolica: ≤ 1 UI/h piena, 2–4 ridotta, > 4 minima (Schmidbauer 2026, indicativo).' },
     { k: 'ins', l: 'Insulina totale del giorno', u: 'UI/die', min: 0, max: 600, step: 0.5 },
   ]},
   { id: 'gi', title: 'Tolleranza gastrointestinale', open: false, fields: [
@@ -415,6 +213,8 @@ const SETTINGS_DEF = [
   { k: 'vd_hme', l: 'Spazio morto del filtro HME e raccordi', u: 'ml', def: 50, step: 1, hint: 'Sempre presente nel paziente ventilato con HME: inserisci il valore del modello in uso (scheda tecnica del filtro). Il predefinito di 50 ml è una scelta dell\'app, non un valore dalla letteratura della cartella.' },
   { k: 'trend_finestra', l: 'Finestra delle tendenze', u: 'n. valori', def: 3, step: 1, hint: 'Quanti valori recenti di ogni indicatore vengono confrontati (minimo 2). Scelta operativa dell\'app, non derivata da studi.' },
   { k: 'trend_pct', l: 'Variazione considerata «stabile»', u: '%', def: 10, step: 1, hint: 'Sotto questa variazione relativa un indicatore è letto come stabile. Scelta operativa dell\'app, non derivata da studi.' },
+  { k: 'fase_giorni', l: 'Giorni di concordanza per avanzare di fase', u: 'giorni', def: 2, step: 1, hint: 'Per passare a una fase più stabile tutti i marcatori disponibili devono essere concordi per questo numero di giorni consecutivi (il peggioramento invece è immediato). La van Zanten 2026 chiede un miglioramento «sostenuto» senza definirlo: 2 giorni (≈ 48 ore) è una scelta dell\'app, in linea con la finestra di 24–48 ore del cancello di prontezza metabolica.' },
+  { k: 'ree_validita', l: 'Validità del REE misurato', u: 'giorni', def: 5, step: 1, hint: 'Nei giorni senza misura si usa l\'ultimo REE misurato, se più recente di questi giorni e senza eventi acuti dopo di lui; altrimenti la stima 25 kcal/kg. Scelta operativa dell\'app: il protocollo ripete la misura ogni 3–4 giorni.' },
   { k: 'nb_delta', l: 'Variazione minima del bilancio azotato', u: 'g N/die', def: 2, step: 0.5, hint: 'Nelle meta-analisi i sopravvissuti guadagnavano in media circa +4 g N/die (Zhu 2022): la soglia dell\'app è più prudente ed è modificabile.' },
 ];
 
@@ -444,6 +244,27 @@ const REFS = {
   duan21: 'Duan JY, Zheng WH, Zhou H, Xu Y, Huang HB. Energy delivery guided by indirect calorimetry in critically ill patients: a systematic review and meta-analysis. Crit Care 2021;25:88. doi:10.1186/s13054-021-03508-6',
   dewaele22: 'De Waele E, van Zanten ARH. Routine use of indirect calorimetry in critically ill patients: pros and cons. Crit Care 2022;26:123. doi:10.1186/s13054-022-04000-5',
   dream20: 'Koekkoek WAC, Xiaochen G, van Dijk D, van Zanten ARH. Resting energy expenditure by indirect calorimetry versus the ventilator-VCO2 derived method in critically ill patients: the DREAM-VCO2 prospective comparative study. Clin Nutr ESPEN 2020;39:137-143.',
+  schmidbauer26: 'Schmidbauer ML, Gehri L, Ratkovic L et al. Predicting energy expenditure and metabolic tolerance for medical nutrition therapy in neurocritical care: a prospective cohort study. Neurocrit Care 2026. doi:10.1007/s12028-026-02728-4',
+  arabi26: 'Arabi YM, Stoppe C, Casaer MP et al. Feeding the injured brain: nutrients, dose, timing, and monitoring. Intensive Care Med 2026;52(3):512-526. doi:10.1007/s00134-026-08324-6',
+  overwater26: 'Overwater NMP, Paulus MC, Schepers L et al. Personalized protein delivery in critical care: from phenotyping and endotyping to post-ICU recovery. Curr Opin Crit Care 2026;32(4):325-336. doi:10.1097/mcc.0000000000001398',
+  stoppe24: 'Stoppe C, Hill A, Christopher KB et al. Toward precision in nutrition therapy. Crit Care Med 2024;53(2):e429-e440. doi:10.1097/ccm.0000000000006537',
+  patel26: 'Patel JJ, McClave SA. Nutrition therapy in critically ill adults. N Engl J Med 2026;395(2):162-174. doi:10.1056/nejmra2506111',
+  berger19: 'Berger MM, Reintam-Blaser A, Calder PC et al. Monitoring nutrition in the ICU. Clin Nutr 2019;38(2):584-593. doi:10.1016/j.clnu.2018.07.009',
+  corso26neuro: 'Corso «La gestione nutrizionale nel paziente critico», 24 settembre 2026: approccio nutrizionale e metabolico al paziente con danno cerebrale (tre fasi concettuali e proxy clinici).',
+  corso26ree: 'Corso «La gestione nutrizionale nel paziente critico», 24 settembre 2026: il fabbisogno energetico, dalle formule predittive alla calorimetria indiretta (calorimetria al giorno 3, poi 5–6, poi a ogni cambiamento rilevante).',
+  stoppe26: 'Stoppe C, Lee ZY, Arabi YM. Nutritional therapy and a stepwise approach in critical illness: aligning provision with metabolic phases. Curr Opin Clin Nutr Metab Care 2026;29(2):184-192. doi:10.1097/MCO.0000000000001186',
+  espen23: 'Singer P, Blaser AR, Berger MM et al. ESPEN practical and partially revised guideline: Clinical nutrition in the intensive care unit. Clin Nutr 2023;42:1671-1689.',
+  preiser21: 'Preiser JC, Arabi YM, Berger MM et al. A guide to enteral nutrition in intensive care units: 10 expert tips for the daily practice. Crit Care 2021;25:424. doi:10.1186/s13054-021-03847-4',
+  reignier13: 'Reignier J, Mercier E, Le Gouge A et al. Effect of not monitoring residual gastric volume on risk of ventilator-associated pneumonia in adults receiving mechanical ventilation and early enteral feeding: a randomized controlled trial. JAMA 2013;309(3):249-256.',
+  montejo10: 'Montejo JC, Miñambres E, Bordejé L et al. Gastric residual volume during enteral nutrition in ICU patients: the REGANE study. Intensive Care Med 2010;36:1386-1393. doi:10.1007/s00134-010-1856-y',
+  whelan08: 'Whelan K, Judd PA, Preedy VR, Taylor MA. Covert assessment of concurrent and construct validity of a chart to characterize fecal output and diarrhea in patients receiving enteral nutrition. JPEN 2008;32(2):160-168. doi:10.1177/0148607108314769',
+  liu26: 'Liu H, Zhang Q, Du M et al. Elevated plasma glucagon-like peptide-1 levels are associated with enteral feeding intolerance in traumatic brain injury. Clin Nutr 2026;64:106740.',
+  lieberman26: 'Lieberman OJ, Rojas-Valencia L, Amorim E, Ferguson AR, Hinson HE. Gastrointestinal dysfunction in critically ill patients with traumatic brain injury: clinical implications and putative mechanisms. Curr Neurol Neurosci Rep 2026;26:33. doi:10.1007/s11910-026-01500-7',
+  compher21: 'Compher C, Bingham AL, McCall M et al. Guidelines for the provision of nutrition support therapy in the adult critically ill patient: ASPEN. JPEN 2022;46(1):12-41.',
+  openevidence: 'OpenEvidence, risposta pubblica «gestione ristagno gastrico, diarrea e stipsi in terapia intensiva» (consultata il 17 dic 2026). Sintesi di fonti terze: le dosi e i riferimenti che riporta non sono stati verificati sui testi originali, tranne dove indicato.',
+  haines19: 'Haines RW, Zolfaghari P, Wan Y, Pearse RM, Puthucheary Z, Prowle JR. Elevated urea-to-creatinine ratio provides a biochemical signature of muscle catabolism and persistent critical illness after major trauma. Intensive Care Med 2019;45:1718-1731. doi:10.1007/s00134-019-05760-5',
+  gunst19: 'Gunst J, Kashani KB, Hermans G. The urea-creatinine ratio as a novel biomarker of critical illness-associated catabolism. Intensive Care Med 2019;45:1813-1815. doi:10.1007/s00134-019-05810-y',
+  cancello: 'Cancello di prontezza metabolica: ipotesi di lavoro di un protocollo interno di studio osservazionale (2026), non pubblicata e non validata: PCR stabile o in calo, urea/creatinina piatta o in calo, bilancio azotato in miglioramento, fosforo senza calo nuovo, su 24–48 ore.',
   deana24: 'Deana C, Gunst J, De Rosa S et al. Bioimpedance-assessed muscle wasting and its relation to nutritional intake during the first week of ICU: a pre-planned secondary analysis of the Nutriti study. Ann Intensive Care 2024;14:29. doi:10.1186/s13613-024-01262-w',
 };
 
@@ -462,6 +283,7 @@ function load() {
   }
   d = d || { lastBackup: null, patients: [] };
   d.version = 2; d.settings = d.settings || {}; d.patients = d.patients || [];
+  NT.migra(d);        // fasi a quattro valori e campo "infez" delle versioni precedenti
   return d;
 }
 const S = k => db.settings[k] != null ? db.settings[k] : SETTINGS_DEF.find(s => s.k === k).def;
@@ -546,6 +368,7 @@ function importJson(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return alert('Il file non è un backup valido.'); }
   if (!data || !Array.isArray(data.patients)) return alert('Il file non è un backup di Nutrition Trajectories.');
+  NT.migra(data);
   try { localStorage.setItem(KEY + '.preimport', JSON.stringify(db)); } catch (e) {}      // copia di sicurezza: permette di annullare l'import
   const st = { nuovi: 0, uniti: 0, aggiunte: 0, sostituite: 0, tenute: 0, eliminate: 0, profili: 0, conflitti: [], rinominati: [] };
   for (const q of data.patients) {
@@ -625,9 +448,15 @@ function derived(p, d) {
   // REE: primo metodo disponibile; se nessuno, stima predittiva 25 kcal/kg di peso di calcolo (protocollo)
   c.ree = reeMethods(d, c);
   const first = c.ree.find(r => r.v > 0);
-  c.refMeasured = !!first && !first.stima;          // la stima guidata non conta come misura
+  c.refOggi = !!first && !first.stima;              // misurato in questa giornata (la stima guidata non conta come misura)
+  c.refMeasured = c.refOggi;
   c.refKcal = first ? first.v : 25 * c.cw;
   c.refLabel = first ? first.m : 'stima 25 kcal/kg';
+  // Senza misura di oggi si usa l'ultimo REE misurato del paziente, finché è recente (parametro) e senza eventi acuti dopo di lui
+  if (!c.refOggi && !first) {
+    const rr = NT.reeRiportato(p, d);
+    if (rr) { c.refKcal = rr.kcal; c.refMeasured = true; c.refRip = rr; c.refLabel = `REE misurato al giorno ${rr.g}${rr.evento ? ' (da rimisurare dopo l\'evento)' : ''}`; }
+  }
 
   // Energia e proteine erogate (il propofol conta come energia non nutrizionale)
   c.kcalProp = pos(d.propofol) ? d.propofol * S('kcal_propofol') : 0;
@@ -744,7 +573,7 @@ function insights(p, n, d) {
         why: 'Il fabbisogno proteico è legato alla proteolisi muscolare di stress, ma l\'utilizzo dell\'amminoacido assorbito dipende dalla fase e dalla perfusione splancnica: apportare più proteine di quante il paziente riesca a utilizzare aumenta ossidazione e urea senza sintesi proteica.',
         ev: EV.PROTO, f: 'Bassa', src: ['protocollo', 'heyland11'] });
     }
-    const fi = FASI.indexOf(d.fase), rng = [[0.4, 0.8], [0.8, 1.0], [1.0, 1.2], null][fi];
+    const fi = NT.faseIdx(d.fase), rng = [[0.4, 0.8], [0.8, 1.0], [1.0, 1.2]][fi];
     if (rng) add({ tone: 'info', t: `Letteratura recente per la fase «${d.fase}»: ≈${fmt(rng[0], 1)}–${fmt(rng[1], 1)} g/kg/die`,
       x: `Sono intervalli illustrativi per futuri studi, non target validati né raccomandazioni: la review precisa che la dose individuale non è determinabile e che fase e risposta metabolica contano più del giorno di ricovero. Erogato: ${fmt(c.protKg, 2)} g/kg.`,
       why: 'Nella fase instabile (vasopressori in escalation, infiammazione e insulino-resistenza non controllate, ipoperfusione splancnica) la capacità di assorbire e utilizzare gli amminoacidi è ridotta; con stabilità e mobilizzazione la risposta anabolica migliora e un apporto maggiore diventa plausibile.',
@@ -778,11 +607,11 @@ function insights(p, n, d) {
 
   // --- Urea e rapporto urea/creatinina ---
   if (c.bunCr != null) {
-    const alto = c.bunCr >= 20;
+    const alto = c.bunCr > 35, basso = c.bunCr < 20;
     add({ tone: alto ? 'warn' : 'ok', t: `UCR ${fmt(c.bunCr, 1)} (BUN/Cr, mg/dl) ≈ ${fmt(c.ucrMmol)} (urea/creatinina molare)`,
-      x: `Una BUN/Cr ≥ 20 (≈ 80 in mmol/L) all\'ingresso si associa a maggiore mortalità (RR 1,60) ed è proposta come marcatore di catabolismo proteico; ${alto ? 'qui è sopra soglia' : 'qui è sotto soglia'}. Un aumento durante il ricovero può anche indicare un apporto proteico eccessivo rispetto alla capacità di utilizzo. Trappole: disidratazione, sanguinamento GI, insufficienza renale o epatica, CRRT, creatinina bassa per perdita di massa muscolare. Nessuna soglia di UCR è validata per ridurre la dose di proteine.`,
+      x: `Secondo Stoppe 2024 (tabella 1) una BUN/Cr tra 20 e 35 indica assenza di catabolismo con filtrato normale; sopra 35 un aumento del catabolismo proteico o una bassa massa muscolare, un apporto proteico troppo alto o una ridotta eliminazione renale di urea; sotto 20 un ridotto catabolismo proteico (malnutrizione, disfunzione epatica), un apporto proteico relativamente basso o un filtrato alterato. Qui il valore è ${alto ? 'sopra 35' : basso ? 'sotto 20' : 'tra 20 e 35'}. L'app usa 35 come soglia; Paulus 2025 (testo originale non verificato) è citato per ≥ 20 come associato a maggiore mortalità. Un aumento durante il ricovero può anche indicare un apporto proteico eccessivo rispetto alla capacità di utilizzo. Trappole: disidratazione, sanguinamento GI, insufficienza renale o epatica, CRRT, creatinina bassa per perdita di massa muscolare. Nessuna soglia di UCR è validata per ridurre la dose di proteine.`,
       why: 'L\'urea deriva dal catabolismo degli amminoacidi (proteolisi muscolare e ossidazione di quelli apportati), la creatinina dalla massa muscolare: un rapporto alto indica più urea prodotta rispetto alla massa che la genera.',
-      ev: EV.REV, f: 'Bassa', src: ['paulus25', 'vanzanten26'] });
+      ev: EV.REV, f: 'Bassa', src: ['stoppe24', 'paulus25', 'vanzanten26'] });
   }
   if (pc && pc.ureaP && c.ureaP && c.ureaP / pc.ureaP >= 1.25) add({ tone: 'warn', t: `Urea in aumento del ${fmt((c.ureaP / pc.ureaP - 1) * 100)}% rispetto al giorno ${prev}`,
     x: 'Regola del foglio Excel di reparto (aumento ≥ 25%): attenzione all\'apporto proteico. Nello studio RE-EFFORT l\'urea saliva di più con dosi proteiche maggiori e un raddoppio dell\'urea si associava a maggior mortalità a 30 giorni (HR 1,34): analisi esplorativa, non una soglia per decidere la dose.',
@@ -916,13 +745,13 @@ function trendAdvice(p) {
   if (days.length < 2) return [];
   const last = days[days.length - 1], dL = p.days[last], T = targets(p), cL = derived(p, dL), out = [];
   const add = o => out.push(o);
-  const instabile = dL.fase === FASI[0] || dL.fase === FASI[3];
+  const instabile = NT.faseIdx(dL.fase) === 0;
   const tNB = tendenza(serie(p, (d, c) => c.nb), S('nb_delta'));
   const tU = tendenza(serie(p, (d, c) => c.bunCr));
   const tUrea = tendenza(serie(p, (d, c) => c.ureaP));
   const tPCR = tendenza(serie(p, d => d.pcr));
   const tIGF = tendenza(serie(p, d => d.igf1));
-  const tREE = tendenza(serie(p, (d, c) => c.refMeasured ? c.refKcal : null));
+  const tREE = tendenza(serie(p, (d, c) => c.refOggi ? c.refKcal : null));
   const tIns = tendenza(serie(p, d => d.ins));
   const tKcal = tendenza(serie(p, (d, c) => c.kcalTot));
   const tProt = tendenza(serie(p, (d, c) => c.protKg), 0.2);          // aumento ≥ 0,2 g/kg = "escalation proteica" (soglia operativa)
@@ -988,8 +817,8 @@ function trendAdvice(p) {
       x: 'Oltre i primi 10 giorni un UCR che continua a salire accompagna la persistent critical illness. Attenzione: il rapporto sale anche perché la creatinina scende con la perdita di massa muscolare (la creatinina urinaria cala di circa 1%/die nei ricoveri lunghi).',
       adv: 'Valuta la massa muscolare (ecografia, se disponibile), rivaluta l\'energia con il REE misurato e le proteine rispetto alla fase, e considera mobilizzazione/riabilitazione. Escludi cause non catabolitiche (disidratazione, sanguinamento, funzione renale o epatica, CRRT, corticosteroidi).',
       why: 'Con il perdurare della malattia il muscolo continua a degradarsi e il denominatore (creatinina) si riduce: il rapporto cresce anche senza maggior produzione di urea.', ev: EV.REV, f: 'Bassa', src: ['paulus25', 'zijlstra'] });
-    else add({ tone: v >= 20 ? 'info' : 'ok', t: `UCR ${tU.dir < 0 ? 'in calo' : 'stabile'}${v >= 20 ? ' ma ancora ≥ 20' : ''}: ${arr}`,
-      x: 'Un UCR basso o in calo è stato proposto come marcatore dei pazienti che rispondono alla proteina; è stabile o in calo nei responder soprattutto dopo i giorni 3–5.' + (v >= 20 ? ' Il valore resta sopra la soglia di 20 (BUN/Cr) associata a maggiore mortalità.' : ''),
+    else add({ tone: v > 35 ? 'info' : 'ok', t: `UCR ${tU.dir < 0 ? 'in calo' : 'stabile'}${v > 35 ? ' ma ancora > 35' : ''}: ${arr}`,
+      x: 'Un UCR basso o in calo è stato proposto come marcatore dei pazienti che rispondono alla proteina; è stabile o in calo nei responder soprattutto dopo i giorni 3–5.' + (v > 35 ? ' Il valore resta sopra 35 (BUN/Cr), soglia di catabolismo proteico aumentato (Stoppe 2024).' : ''),
       adv: 'Mantieni la strategia. Se energia o proteine sono sotto il target del profilo e la fase è stabile, un avanzamento graduale è plausibile: rivaluta l\'UCR dopo ogni passo.',
       why: 'Meno amminoacidi in eccesso entrano nel ciclo dell\'urea: significa che una quota maggiore viene utilizzata.', ev: EV.REV, f: 'Bassa', src: ['paulus25'] });
   }
@@ -1094,150 +923,9 @@ function serieOggi(p, n, d, f) {
   return pts.filter(q => q[1] != null && isFinite(q[1]));
 }
 
-function faseSuggerita(p, n, d) {
-  const prevN = dayNums(p).filter(x => x < n).pop(), pd = prevN != null ? p.days[prevN] : null;
-  const prevFase = pd ? FASI.indexOf(pd.fase) : -1, crit = [], mancano = [];
-  const mark = (f, t) => crit.push({ f, t });
-  // un peggioramento è "deterioramento" se prima il paziente stava meglio (transizione/recupero), altrimenti è ancora fase acuta
-  const peggio = t => mark(prevFase >= 1 ? 3 : 0, t);
-  if (d.nora != null) {
-    const pr = pd && pd.nora != null ? pd.nora : null;
-    if (d.nora > 0 && pr != null && d.nora > pr + 1e-9) peggio(`Noradrenalina in aumento (${fmt(pr, 2)} → ${fmt(d.nora, 2)} µg/kg/min)`);
-    else if (d.nora >= 0.2) mark(0, `Noradrenalina ≥ 0,2 µg/kg/min (${fmt(d.nora, 2)})`);
-    else if (d.nora > 0) mark(1, `Noradrenalina bassa${pr != null && d.nora < pr ? ' e in riduzione' : ''} (${fmt(d.nora, 2)})`);
-    else if (pr != null && pr > 0) mark(1, 'Vasopressori appena sospesi');
-    else mark(2, 'Nessun vasopressore');
-  } else mancano.push('noradrenalina');
-  if (d.sofa != null) {
-    const pr = pd && pd.sofa != null ? pd.sofa : null;
-    if (pr != null && d.sofa - pr >= 1) peggio(`SOFA in peggioramento (${pr} → ${d.sofa})`);
-    else if (pr != null && d.sofa - pr <= -1) mark(1, `SOFA in miglioramento (${pr} → ${d.sofa})`);
-    else if (d.sofa >= 9) mark(0, `SOFA ≥ 9 (${d.sofa}) senza miglioramento`);
-    else if (pr != null) mark(1, `SOFA stabile (${d.sofa})`);
-  } else mancano.push('SOFA');
-  const tP = tendenza(serieOggi(p, n, d, x => x.pcr));
-  if (tP) { if (tP.dir > 0) peggio(`PCR in aumento (${fmt(tP.a[1])} → ${fmt(tP.b[1])} mg/L)`); else if (tP.dir < 0) mark(1, `PCR in calo (${fmt(tP.a[1])} → ${fmt(tP.b[1])} mg/L)`); }
-  else if (d.pcr == null) mancano.push('PCR');
-  const tI = tendenza(serieOggi(p, n, d, x => x.ins));
-  if (tI) { if (tI.dir < 0) mark(1, 'Fabbisogno insulinico in calo'); else if (tI.dir > 0) peggio('Fabbisogno insulinico in aumento'); }
-  const gi = (pos(d.grv) && d.grv >= 500) || pos(d.vomito) || (pos(d.diarrea) && d.diarrea >= 3) || d.distens === 'Sì';
-  if (gi) peggio('Intolleranza gastrointestinale'); else if (d.grv != null || d.vomito != null || d.diarrea != null) mark(1, 'Tolleranza gastrointestinale buona');
-  if (d.mobil === 'Nessuna') mark(0, 'Mobilizzazione non ancora possibile'); else if (d.mobil === 'Passiva') mark(1, 'Mobilizzazione passiva');
-  else if (d.mobil === 'Attiva') mark(2, 'Partecipa attivamente alla riabilitazione'); else mancano.push('mobilizzazione');
-  if (d.via === 'PO') mark(2, 'Alimentazione per os');
-  if (d.infez === 'Sì') peggio('Nuova infezione, chirurgia o shock');
-  if (d.crrt === 'Sì' && pd && pd.crrt !== 'Sì') peggio('CRRT appena avviata (supporto d\'organo in escalation)');
-  const ph = serieOggi(p, n, d, x => x.p).slice(-2);
-  if (ph.length === 2 && ph[1][0] - ph[0][0] <= 2 && ph[0][1] - ph[1][1] >= 0.5) peggio(`Calo marcato del fosforo (${fmt(ph[0][1], 1)} → ${fmt(ph[1][1], 1)} mg/dl)`);
-  const tU = tendenza(serieOggi(p, n, d, (x, c) => c.bunCr)), tPr = tendenza(serieOggi(p, n, d, (x, c) => c.protKg), 0.2);
-  if (tU && tU.dir > 0 && tPr && tPr.dir > 0) peggio('UCR in aumento dopo un aumento delle proteine');
-  const cnt = [0, 1, 2, 3].map(f => crit.filter(x => x.f === f).length);
-  let fase = null;
-  if (cnt[3] > 0) fase = 3;
-  else { const best = Math.max(cnt[0], cnt[1], cnt[2]); if (best > 0 && crit.length >= 2) fase = cnt.slice(0, 3).indexOf(best); }   // a parità vince la fase più cauta
-  return { fase, crit, cnt, mancano, prevFase };
-}
-
-function decisione(p, n, d) {
-  const c = derived(p, d), T = targets(p), sug = faseSuggerita(p, n, d);
-  const fi = FASI.indexOf(d.fase), fase = fi >= 0 ? fi : sug.fase;
-  const sr = f => serieOggi(p, n, d, f);
-  const tPCR = tendenza(sr(x => x.pcr)), tU = tendenza(sr((x, cc) => cc.bunCr)), tUrea = tendenza(sr((x, cc) => cc.ureaP));
-  const tNB = tendenza(sr((x, cc) => cc.nb), S('nb_delta')), tProt = tendenza(sr((x, cc) => cc.protKg), 0.2);
-  const ph = sr(x => x.p).slice(-2), phDrop = ph.length === 2 && ph[1][0] - ph[0][0] <= 2 && ph[0][1] - ph[1][1] >= 0.5;
-  const gi = (pos(d.grv) && d.grv >= 500) || pos(d.vomito) || (pos(d.diarrea) && d.diarrea >= 3) || d.distens === 'Sì';
-  const giDati = d.grv != null || d.vomito != null || d.diarrea != null || d.distens != null;
-  const mE = [], mP = [], both = (tipo, t) => { mE.push({ tipo, t }); mP.push({ tipo, t }); };
-  const stop = a => a.some(m => m.tipo === 'stop'), nVai = a => a.filter(m => m.tipo === 'vai').length;
-  // --- fase ---
-  if (fase === 0) both('stop', 'Fase di instabilità acuta: non forzare l\'avanzamento');
-  else if (fase === 3) both('stop', 'Deterioramento / nuovo stress: nessun avanzamento');
-  else if (fase === 1 || fase === 2) both('vai', `Fase di ${fase === 1 ? 'transizione' : 'recupero'}${fi < 0 ? ' (suggerita dai dati)' : ''}`);
-  else both('info', 'Fase non determinabile: indica noradrenalina, SOFA e mobilizzazione');
-  // --- infiammazione ---
-  if (tPCR) {
-    const t = `PCR ${tPCR.dir > 0 ? 'in aumento' : tPCR.dir < 0 ? 'in calo' : 'stabile'} (${fmt(tPCR.a[1])} → ${fmt(tPCR.b[1])} mg/L)`;
-    both(tPCR.dir > 0 ? 'stop' : tPCR.dir < 0 ? 'vai' : 'info', t);
-  }
-  // --- fosforo e tolleranza (riguardano l'avanzamento complessivo, non solo le proteine) ---
-  const grave = pos(d.p) && d.p < 2.0;
-  if (grave) mE.push({ tipo: 'stop', t: `Fosforo ${fmt(d.p, 1)} mg/dl (< 2,0): ipofosfatemia da rialimentazione` });
-  else if (phDrop) mE.push({ tipo: 'stop', t: `Calo relativo del fosforo (${fmt(ph[0][1], 1)} → ${fmt(ph[1][1], 1)} mg/dl)` });
-  if (gi) mE.push({ tipo: 'stop', t: 'Intolleranza gastrointestinale oggi' }); else if (giDati) mE.push({ tipo: 'vai', t: 'Tolleranza gastrointestinale buona' });
-  // --- urea / UCR / bilancio azotato (riguardano le proteine) ---
-  if (tU) mP.push(tU.dir > 0 ? { tipo: 'stop', t: `UCR in aumento (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})${tProt && tProt.dir > 0 ? ' dopo un aumento delle proteine' : ''}` }
-    : { tipo: 'vai', t: `UCR ${tU.dir < 0 ? 'in calo' : 'stabile'} (${fmt(tU.b[1], 1)})` });
-  if (tUrea && tUrea.b[1] / tUrea.a[1] >= 2) mP.push({ tipo: 'stop', t: 'Urea più che raddoppiata' });
-  let riduciP = false;
-  if (c.nb != null) {
-    if (c.nb > 3) { riduciP = true; mP.push({ tipo: 'stop', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (> +3): riduci le proteine (protocollo)` }); }
-    else if (tNB && tNB.dir > 0) mP.push({ tipo: 'vai', t: `Bilancio azotato in miglioramento (${fmt(tNB.a[1], 1)} → ${fmt(tNB.b[1], 1)})` });
-    else if (c.nb <= -5) mP.push({ tipo: 'info', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die: catabolismo ${nbCat(c.nb)}` });
-    else mP.push({ tipo: 'vai', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (≥ −5)` });
-  } else mP.push({ tipo: 'info', t: 'Bilancio azotato non calcolabile: servono urea urinaria, diuresi e urea plasmatica' });
-
-  // ---------- energia ----------
-  const pctObj = fase === 2 ? [100, 100] : fase === 1 ? [80, 100] : [70, 70], ref = c.refKcal;
-  const obiettivo = { pct: pctObj, lo: ref * pctObj[0] / 100, hi: ref * pctObj[1] / 100, misurato: c.refMeasured, label: c.refLabel };
-  const rngTxt = `${pctObj[0]}${pctObj[0] !== pctObj[1] ? '–' + pctObj[1] : ''}% del REE (≈ ${fmt(obiettivo.lo)}${pctObj[0] !== pctObj[1] ? '–' + fmt(obiettivo.hi) : ''} kcal/die, ${c.refMeasured ? 'REE misurato' : c.refLabel})`;
-  let en;
-  if (grave) en = { az: 'riduci', tone: 'bad', titolo: 'Restringi temporaneamente', testo: 'Fosforo basso da rialimentazione: correggi fosforo, potassio, magnesio e dai tiamina; considera una restrizione calorica temporanea (< 500 kcal/die secondo De Waele e van Zanten 2022) e riprendi quando il fosforo si stabilizza.' };
-  else if (fase === 3) en = { az: 'riduci', tone: 'bad', titolo: 'Torna all\'ultimo livello tollerato', testo: 'Con un deterioramento la review 2026 propone di tornare all\'ultima esposizione tollerata e di riavanzare solo dopo una nuova stabilità.' };
-  else if (c.pctRee != null && c.refMeasured && c.pctRee > 100) en = { az: 'riduci', tone: 'warn', titolo: 'Sopra il REE misurato', testo: `Erogato ${fmt(c.pctRee)}% del REE: porta l'apporto verso il 100% (meno in fase precoce). Obiettivo di fase: ${rngTxt}.` };
-  else if (stop(mE) || nVai(mE) < 2) en = { az: 'mantieni', tone: stop(mE) ? 'warn' : 'info', titolo: 'Mantieni, non salire',
-    testo: (stop(mE) ? 'Ci sono segnali che sconsigliano di avanzare.' : 'I segnali favorevoli non bastano ancora per avanzare.') + ` Obiettivo di fase: ${rngTxt}. Ricontrolla tra 24–48 h.` };
-  else if (c.pctRee != null && c.pctRee >= pctObj[1] - 1) en = { az: 'mantieni', tone: 'ok', titolo: 'Sei già a obiettivo', testo: `Erogato ${fmt(c.pctRee)}% del REE: obiettivo di fase ${rngTxt}.` };
-  else en = { az: 'sali', tone: 'ok', titolo: 'Puoi salire di un gradino', testo: `Segnali favorevoli e nessun segnale contrario. Obiettivo di fase: ${rngTxt}${c.pctRee != null ? `; ora ${fmt(c.pctRee)}%` : ''}. Incrementa come da protocollo (NE +20 ml/h ogni 12–24 h) e ricontrolla.` };
-
-  // ---------- proteine ----------
-  const tgt = T ? T.prot : null, aTarget = tgt && c.protKg != null && c.protKg >= tgt[1] - 0.05;
-  const lit = [[0.4, 0.8], [0.8, 1.0], [1.0, 1.2]][fase];
-  const rif = `${tgt ? `target del profilo ${tgt[0] === tgt[1] ? fmt(tgt[0], 1) : fmt(tgt[0], 1) + '–' + fmt(tgt[1], 1)} g/kg (protocollo)` : 'profilo di rischio non completato'}${lit ? `; letteratura per la fase ≈ ${fmt(lit[0], 1)}–${fmt(lit[1], 1)} g/kg (illustrativo, non validato)` : ''}`;
-  const uProb = mP.some(m => m.tipo === 'stop' && (m.t.startsWith('UCR in aumento dopo') || m.t.startsWith('Urea più che')));
-  let pr;
-  if (riduciP) pr = { az: 'riduci', tone: 'warn', titolo: 'Riduci l\'apporto proteico', testo: 'Il protocollo indica di ridurre se il bilancio azotato supera +3 g N/die.' };
-  else if (fase === 3 || uProb) pr = { az: 'riduci', tone: 'warn', titolo: 'Torna all\'ultimo livello tollerato', testo: 'Urea o UCR in aumento dopo un aumento proteico, o deterioramento: la review 2026 propone il ritorno all\'ultima esposizione tollerata (ipotesi di ricerca). ' + `Riferimenti: ${rif}.` };
-  else if (stop(mP) || nVai(mP) < 2) pr = { az: 'mantieni', tone: stop(mP) ? 'warn' : 'info', titolo: 'Mantieni, non salire', testo: (stop(mP) ? 'Ci sono segnali che sconsigliano di aumentare le proteine.' : 'I segnali favorevoli non bastano ancora per aumentare.') + ` Riferimenti: ${rif}.` };
-  else if (aTarget) pr = { az: 'mantieni', tone: 'ok', titolo: 'Sei già al target del profilo', testo: `Proteine ${fmt(c.protKg, 2)} g/kg. Riferimenti: ${rif}.` };
-  else pr = { az: 'sali', tone: 'ok', titolo: 'Puoi salire verso il target', testo: `Aumenta a gradini (per l'app un'escalation è un aumento ≥ 0,2 g/kg) e ricontrolla urea, UCR e bilancio dopo ogni passo; dopo il giorno 7, con bilancio moderato–severo, il protocollo porta al target o fino a 1,5 g/kg se tollerato. Riferimenti: ${rif}.` };
-
-  const mancano = sug.mancano.slice();
-  if (!tPCR && !mancano.includes('PCR')) mancano.push('PCR di almeno due giorni');
-  if (!tU) mancano.push('urea e creatinina di almeno due giorni');
-  if (c.nb == null) mancano.push('dati del bilancio azotato');
-  if (!c.refMeasured) mancano.push('REE misurato (calorimetria o VO₂/VCO₂)');
-  return { fase, faseSug: sug.fase, sug, energia: Object.assign(en, { motivi: mE }), proteine: Object.assign(pr, { motivi: mP }), obiettivo, mancano,
-    come: 'Le regole combinano la fase (tabella 3 di van Zanten 2026: avanzare solo dopo un miglioramento sostenuto, mantenere nell\'incertezza, tornare all\'ultimo livello tollerato con un deterioramento), l\'andamento di PCR, UCR e bilancio azotato (come nella scheda Tendenze), il fosforo (Lauwers 2025), la tolleranza gastrointestinale e gli obiettivi di fase: energia ≈70% del REE in fase precoce, poi 80–100% e 100% (protocollo di reparto e consenso 2023); proteine secondo il profilo di rischio del protocollo e gli intervalli illustrativi della letteratura. Sono indicazioni da ricontrollare ogni giorno: nessuna soglia è validata.',
-    src: ['vanzanten26', 'wischmeyer23', 'protocollo', 'lauwers25', 'paulus25', 'zhu22', 'haines24', 'merker20', 'dewaele22'] };
-}
-
-function faseHtml(sug, d) {
-  const sw = ['A', 'T', 'R', 'D'];
-  const crit = sug.crit.map(x => `<li class="f${x.f}"><span class="ft">${sw[x.f]}</span>${esc(x.t)}</li>`).join('');
-  const titolo = sug.fase == null ? 'Dati insufficienti per suggerire una fase' : FASI[sug.fase];
-  const azione = sug.fase == null ? '' : d.fase === FASI[sug.fase] ? '<span class="chip ok">Fase impostata</span>' : `<button type="button" class="btn sm primary" data-act="applyFase" data-f="${esc(FASI[sug.fase])}">Usa questa fase</button>`;
-  const mancano = sug.mancano.length ? `<p class="hint">Per affinare inserisci: ${sug.mancano.join(', ')}.</p>` : '';
-  return `<div class="fase"><div class="fh">${ic('activity', 18)} Fase suggerita dai dati <span class="chip mute">ipotesi di ricerca, non validata</span></div>
-    <div class="fbig"><b>${esc(titolo)}</b>${azione}</div><ul class="fcrit">${crit}</ul>${mancano}
-    <p class="hint">A = instabilità acuta, T = transizione, R = recupero, D = deterioramento. Criteri dalla tabella 3 di van Zanten 2026 e dal consenso 2023 (noradrenalina ≥ 0,2 µg/kg/min): caratteristiche descrittive, non soglie. La fase resta una tua valutazione.</p></div>`;
-}
-
-function decisioneHtml(dec) {
-  const blocco = (nome, x) => `<div class="dec ${x.tone}"><div class="dh"><span class="arr">${{ sali: '▲', mantieni: '=', riduci: '▼' }[x.az]}</span><div><div class="dn">${nome}</div><b>${esc(x.titolo)}</b></div></div>
-    <p class="dx">${esc(x.testo)}</p><ul class="dm">${x.motivi.map(m => `<li class="m-${m.tipo}">${m.tipo === 'vai' ? '✓' : m.tipo === 'stop' ? '✕' : '•'} ${esc(m.t)}</li>`).join('')}</ul></div>`;
-  const fase = dec.fase != null ? FASI[dec.fase] : 'fase non determinabile';
-  const mancano = dec.mancano.length ? `<p class="hint">Per decidere meglio inserisci: ${dec.mancano.join(', ')}.</p>` : '';
-  return `<div class="card deccard"><div class="fh">Decisione di oggi <span class="chip">${esc(fase)}</span><span class="chip mute">ipotesi di ricerca e protocollo · forza molto bassa</span></div>
-    <div class="decgrid">${blocco('Energia', dec.energia)}${blocco('Proteine', dec.proteine)}</div>${mancano}
-    <details class="ins info"><summary>Come ho deciso e su quali fonti</summary><p>${esc(dec.come)}</p><p class="src">${dec.src.map(k => '• ' + esc(REFS[k])).join('<br>')}</p></details></div>`;
-}
-
-// Decisione dell'ultima giornata, per il riepilogo
-function decisionCard(p) {
-  const n = dayNums(p);
-  if (!n.length) return '';
-  return decisioneHtml(decisione(p, n[n.length - 1], p.days[n[n.length - 1]]));
-}
+// Fase e decisione sono calcolate in assets/traj.js (NT.stato, NT.decisione); qui restano i nomi usati dal resto dell'app
+function faseSuggerita(p, n, d) { return NT.stato(p, n, d).sug; }
+function decisione(p, n, d) { return NT.decisione(p, n, d); }
 
 // Guida passo per passo al calcolo di VCO₂, VO₂ e REE dai dati del ventilatore
 function vcoHtml(c, p) {
@@ -1329,7 +1017,7 @@ const CHARTS = [
       { n: 'Erogata (con propofol)', cls: 's1', get: (d, c) => c.kcalTot }, { n: 'REE di riferimento', cls: 's2', dash: true, get: (d, c) => c.refKcal }] },
   { g: 'Energia e proteine', id: 'pct', title: 'Energia erogata / REE', unit: '%', dec: 0, lines: [{ y: 70, l: '70%' }, { y: 100, l: '100%' }], series: [{ n: '% del REE', cls: 's1', get: (d, c) => c.pctRee }] },
   { g: 'Energia e proteine', id: 'prot', title: 'Proteine erogate', unit: 'g/kg', dec: 2, series: [{ n: 'g/kg (peso di calcolo)', cls: 's1', get: (d, c) => c.protKg }], band: p => { const t = targets(p); return t && t.band ? { lo: t.prot[0], hi: t.prot[1] } : null; } },
-  { g: 'Energia e proteine', id: 'peso', title: 'Peso', unit: 'kg', series: [{ n: 'Peso', cls: 's1', get: (d, c) => d.peso }] },
+  { g: 'Peso', id: 'peso', title: 'Peso', unit: 'kg', series: [{ n: 'Peso', cls: 's1', get: (d, c) => d.peso }] },
   { g: 'Spesa energetica', id: 'vo2', title: 'VO₂ e VCO₂', unit: 'ml/min', dec: 0, series: [{ n: 'VO₂', cls: 's1', get: (d, c) => pos(d.vo2) ? d.vo2 : c.vo2fick }, { n: 'VCO₂', cls: 's2', get: (d, c) => d.vco2 }] },
   { g: 'Spesa energetica', id: 'rq', title: 'Quoziente respiratorio (VCO₂/VO₂)', unit: '', dec: 2, series: [{ n: 'RQ', cls: 's1', get: (d, c) => c.rq }] },
   { g: 'Massa muscolare (ecografia)', id: 'qmlt', title: 'QMLT del quadricipite (RF + VI)', unit: 'mm', dec: 1, series: [
@@ -1338,7 +1026,7 @@ const CHARTS = [
   { g: 'Massa muscolare (ecografia)', id: 'rfsp', title: 'Spessore del retto femorale', unit: 'mm', dec: 1, lines: p => [{ y: p.sex === 'F' ? 10.3 : 13.1, l: '−2 DS adulti sani' }], series: [{ n: 'Spessore RF', cls: 's1', get: (d, c) => c.rfMm }] },
   { g: 'Metabolismo azotato', id: 'nb', title: 'Bilancio azotato', unit: 'g N/die', lines: [{ y: 0, l: '0' }, { y: 3, l: '+3' }, { y: -5, l: '−5' }], series: [{ n: 'Bilancio azotato', cls: 's1', get: (d, c) => c.nb }] },
   { g: 'Metabolismo azotato', id: 'urea', title: 'Urea plasmatica', unit: 'mg/dl', dec: 0, series: [{ n: 'Urea', cls: 's1', get: (d, c) => c.ureaP }] },
-  { g: 'Metabolismo azotato', id: 'ucr', title: 'Rapporto urea/creatinina (BUN/Cr)', unit: '', lines: [{ y: 20, l: '20' }], series: [{ n: 'BUN/Cr', cls: 's1', get: (d, c) => c.bunCr }] },
+  { g: 'Metabolismo azotato', id: 'ucr', title: 'Rapporto urea/creatinina (BUN/Cr)', unit: '', lines: [{ y: 35, l: '35' }], band: () => ({ lo: 20, hi: 35 }), series: [{ n: 'BUN/Cr', cls: 's1', get: (d, c) => c.bunCr }] },
   { g: 'Metabolismo azotato', id: 'creat', title: 'Creatinina', unit: 'mg/dl', dec: 2, series: [{ n: 'Creatinina', cls: 's1', get: (d, c) => d.creat }] },
   { g: 'Infiammazione e risposta', id: 'pcr', title: 'PCR', unit: 'mg/L', series: [{ n: 'PCR', cls: 's1', get: (d, c) => d.pcr }] },
   { g: 'Infiammazione e risposta', id: 'igf1', title: 'IGF-1', unit: 'ng/ml', dec: 0, series: [{ n: 'IGF-1', cls: 's1', get: (d, c) => d.igf1 }] },
@@ -1387,8 +1075,11 @@ const num = (k, v, f, prev) => `<div class="ig"><button type="button" class="stp
   + `<input id="${k}" name="${k}" type="number" inputmode="decimal" step="${f.step || 'any'}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} ${f.req ? 'required' : ''} data-inc="${incOf(f)}" value="${v != null ? v : ''}" placeholder="${prev != null ? prev : ''}">`
   + `<button type="button" class="stp" data-act="step" data-k="${k}" data-d="1" aria-label="Aumenta">+</button></div>`;
 // Selettore a pulsanti (al posto del menù a tendina): il valore sta in un campo nascosto con lo stesso nome
-const chips = (k, list, sel) => `<div class="chips-row"><input type="hidden" id="${k}" name="${k}" value="${esc(sel || '')}">${list.map(o =>
-  `<button type="button" class="chipb${o === sel ? ' on' : ''}" data-act="pick" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+const chips = (k, list, sel, cls) => `<div class="chips-row"><input type="hidden" id="${k}" name="${k}" value="${esc(sel || '')}">${list.map((o, i) =>
+  `<button type="button" class="chipb${cls ? ' ' + cls(i) : ''}${o === sel ? ' on' : ''}" data-act="pick" data-k="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+// Scelta multipla: il valore è l'elenco delle chiavi scelte, separate da virgola
+const chipsM = (k, list, sel) => { const on = String(sel || '').split(','); return `<div class="chips-row"><input type="hidden" id="${k}" name="${k}" value="${esc(sel || '')}">${list.map(([v, l]) =>
+  `<button type="button" class="chipb ev${on.includes(v) ? ' on' : ''}" data-act="pickm" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`; };
 function setField(form, k, v) {
   const el = form.elements[k];
   if (!el) return;
@@ -1411,6 +1102,7 @@ const ICONS = {
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
 };
+Object.assign(ICONS, NT.ICONS);
 const ic = (n, sz = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const hue = t => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
 const avatar = (code, sz = 46) => `<span class="av" style="--h:${hue(code)};width:${sz}px;height:${sz}px;font-size:${Math.round(sz * .42)}px">${esc(String(code).charAt(0).toUpperCase())}</span>`;
@@ -1418,7 +1110,7 @@ const FBY = Object.fromEntries(ALL_FIELDS.map(f => [f.k, f]));
 // Un campo della scheda: etichetta + (pulsanti | campo con più/meno) + suggerimento
 function fieldHtml(f, d, prevD) {
   return `<label for="${f.k}">${esc(f.l)}${f.u ? ' <span class="u">(' + esc(f.u) + ')</span>' : ''}</label>`
-    + (f.t === 'sel' ? chips(f.k, f.opts, d[f.k]) : num(f.k, d[f.k], f, prevD && prevD[f.k] != null ? prevD[f.k] : f.k === 'vent_dead' ? S('vd_hme') : null))
+    + (f.t === 'sel' ? chips(f.k, f.opts, d[f.k], f.k === 'fase' ? i => 'p' + i : null) : f.t === 'multi' ? chipsM(f.k, f.opts, d[f.k]) : num(f.k, d[f.k], f, prevD && prevD[f.k] != null ? prevD[f.k] : f.k === 'vent_dead' ? S('vd_hme') : null))
     + (f.hint ? `<div class="hint">${esc(f.hint)}</div>` : '');
 }
 
@@ -1429,12 +1121,15 @@ function render() {
   if (parts[0] === 'new') v = viewPatientForm(null);
   else if (parts[0] === 'settings') v = viewSettings();
   else if (parts[0] === 'calc') v = viewCalc();
+  else if (parts[0] === 'regole') v = NT.viewRegole();
   else if (p && parts[2] === 'edit') v = viewPatientForm(p);
   else if (p && parts[2] === 'd') v = viewDay(p, parseInt(parts[3], 10));
   else if (p && parts[2] === 'q') v = viewQuick(p, parseInt(parts[3], 10));
   else if (p) v = viewPatient(p, parts[2] || 'riepilogo');
   else v = viewHome();
   $('#title').textContent = v.title;
+  $('#sub').textContent = v.sub || '';
+  const pc = $('#pchip'); pc.hidden = !v.pchip; pc.innerHTML = v.pchip || ''; if (v.pchipHref) pc.href = v.pchipHref;
   $('#back').hidden = !v.back;
   if (v.back) $('#back').href = v.back;
   $('#back').innerHTML = ic('left', 22);
@@ -1447,34 +1142,7 @@ function render() {
 }
 
 /* ---------- Home ---------- */
-function viewHome() {
-  const giorni = db.lastBackup ? Math.floor((Date.now() - db.lastBackup) / 86400000) : null;
-  const scaduto = db.patients.length > 0 && (giorni === null || giorni >= 7);
-  const sev = { bad: 3, warn: 2, info: 1, ok: 0 };
-  const lista = db.patients.length
-    ? db.patients.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)).map(p => {
-        const n = dayNums(p), last = n.length ? p.days[n[n.length - 1]] : null;
-        const stato = last ? insights(p, n[n.length - 1], last).reduce((m, x) => sev[x.tone] > sev[m] ? x.tone : m, 'ok') : 'info';
-        return `<a class="card item pt" href="#/p/${p.id}">${avatar(p.code)}<div class="pt-b"><b>${esc(p.code)}</b>
-          <div class="pt-s"><span class="chip mute">${esc(p.sex)} · ${fmt(p.age)} a</span><span class="chip mute">${esc(p.dx)}</span>${n.length ? `<span class="chip">giornata ${n[n.length - 1]}</span>` : '<span class="chip mute">nessuna giornata</span>'}${last && last.fase ? `<span class="chip mute">${esc(last.fase)}</span>` : ''}</div></div>
-          <span class="dotst ${stato}" title="Stato dell'ultima lettura metabolica"></span>${ic('right', 18)}</a>`;
-      }).join('')
-    : `<div class="card empty">${ic('user', 36)}<p><b>Nessun paziente ancora</b><br>Crea il primo con il pulsante in alto: basta un codice fittizio.</p></div>`;
-  return { title: 'Nutrition Trajectories in NeuroCriticalCare', back: null, html: `
-    <section class="hero"><h2>I tuoi pazienti</h2><p>${db.patients.length ? db.patients.length + (db.patients.length === 1 ? ' paziente seguito' : ' pazienti seguiti') : 'Gestione nutrizionale personalizzata in neuro-rianimazione'}</p>
-      <div class="btns"><a class="btn" href="#/new">${ic('plus', 18)} Nuovo paziente</a><a class="btn" href="#/calc">${ic('calc', 18)} Calcolo rapido</a></div></section>
-    ${lista}
-    <h2>Backup dei dati</h2>
-    <div class="card"><div class="${scaduto ? 'note' : 'muted'}" style="margin:0 0 12px">${giorni === null ? 'Nessun backup ancora.' : 'Ultimo backup: ' + (giorni === 0 ? 'oggi' : giorni + ' giorni fa') + '.'}
-      I dati stanno solo su questo dispositivo: se cancelli i dati del browser o cambi telefono, senza backup si perdono.</div>
-      <div class="btns">
-        <button class="btn" data-act="exportJson">${ic('download', 18)} Esporta backup</button>
-        <button class="btn" data-act="importFile">${ic('upload', 18)} Importa backup</button>
-        <button class="btn" data-act="exportCsv">${ic('file', 18)} Esporta tabella CSV</button>
-        ${hasUndo() ? `<button class="btn" data-act="undoImport">${ic('left', 18)} Annulla ultimo import</button>` : ''}
-      </div></div>
-    <a class="btn" href="#/settings">${ic('sliders', 18)} Parametri di calcolo e fonti</a>` };
-}
+function viewHome() { return NT.viewHome(); }
 
 /* ---------- Parametri e guida ---------- */
 function viewSettings() {
@@ -1490,64 +1158,8 @@ function viewSettings() {
     <h2>Fonti usate finora</h2><div class="card">${refs}</div>` };
 }
 
-/* ---------- Paziente: schede Riepilogo / Giornate / Grafici / Profilo ---------- */
-function bnav(p, on) {
-  const voci = [['riepilogo', 'Oggi', 'home'], ['tendenze', 'Andamento', 'trend'], ['giornate', 'Giornate', 'calendar'], ['misure', 'Misure', 'activity'], ['profilo', 'Profilo', 'user']];
-  return `<nav class="bnav"><div class="in">${voci.map(([k, l, i]) => `<a href="#/p/${p.id}/${k}" class="${k === on ? 'on' : ''}">${ic(i, 22)}<span>${l}</span></a>`).join('')}</div></nav>`;
-}
-
-// Intestazione del paziente: avatar, codice, caratteristiche principali
-function banner(p) {
-  const n = dayNums(p), last = n.length ? p.days[n[n.length - 1]] : null, T = targets(p);
-  return `<div class="banner">${avatar(p.code, 54)}<div><div class="bn-t">${esc(p.code)}</div><div class="bn-c"><span class="chip mute">${esc(p.sex)} · ${fmt(p.age)} anni</span><span class="chip mute">${esc(p.dx)}</span>`
-    + `${T ? `<span class="chip ${T.nutric.high ? 'warn' : 'ok'}">NUTRIC ${T.nutric.score}</span>` : ''}${last && last.fase ? `<span class="chip">${esc(last.fase)}</span>` : ''}</div></div></div>`;
-}
-
-function viewPatient(p, tab) {
-  const body = { tendenze: tabTendenze, giornate: tabGiornate, grafici: tabGrafici, misure: tabMisure, profilo: tabProfilo }[tab] || tabRiepilogo;
-  const seg = tab === 'tendenze' || tab === 'grafici'
-    ? `<div class="seg"><a href="#/p/${p.id}/tendenze" class="${tab === 'tendenze' ? 'on' : ''}">Tendenze e consigli</a><a href="#/p/${p.id}/grafici" class="${tab === 'grafici' ? 'on' : ''}">Grafici</a></div>` : '';
-  const nome = { riepilogo: 'Oggi', tendenze: 'Andamento', grafici: 'Andamento', giornate: 'Giornate', misure: 'Misure', profilo: 'Profilo' }[tab] || 'Oggi';
-  const fab = tab === 'profilo' ? '' : `<button class="fab" data-act="newDay" data-id="${p.id}" aria-label="Nuova giornata">${ic('plus', 26)}</button>`;
-  return { title: nome, back: '#/', html: banner(p) + seg + body(p) + fab, bnav: bnav(p, tab === 'grafici' ? 'tendenze' : tab) };
-}
-
-// Riquadro del cruscotto: valore, tono (colore), anello opzionale e andamento
-function tile(label, val, sub, tone, series, ringPct) {
-  return `<div class="tile ${tone}"><div class="lab">${label}</div><div class="row"><div><div class="val">${val}</div><div class="sub">${sub}</div></div>${ringPct != null ? ring(ringPct, tone) : ''}</div>${spark(series)}</div>`;
-}
-
-function tabRiepilogo(p) {
-  const n = dayNums(p);
-  const T = targets(p);
-  if (!n.length) return `<div class="card"><p>Nessuna giornata registrata.</p><button class="btn primary" data-act="newDay" data-id="${p.id}">+ Prima giornata</button></div>
-    ${T ? '' : '<div class="note">Completa il profilo di rischio (NUTRIC e rialimentazione) per avere i target personalizzati.</div>'}`;
-  const last = n[n.length - 1], d = p.days[last], c = derived(p, d);
-  const ser = f => n.map(g => [g, f(p.days[g], derived(p, p.days[g]))]).filter(q => q[1] != null && isFinite(q[1]));
-  const arrow = (f) => { const s = ser(f); if (s.length < 2) return ''; const dlt = s[s.length - 1][1] - s[s.length - 2][1]; return dlt > 0 ? ' <small>▲</small>' : dlt < 0 ? ' <small>▼</small>' : ' <small>=</small>'; };
-  const protTone = c.protKg == null ? 'info' : !T ? 'info' : c.protKg >= T.prot[0] - 0.05 && c.protKg <= T.prot[1] + 0.05 ? 'ok' : 'warn';
-  const nbTone = c.nb == null ? 'info' : { normale: 'ok', lieve: 'warn', moderato: 'bad', severo: 'bad' }[nbCat(c.nb)];
-  const tiles = [
-    tile('Energia / REE', c.pctRee != null ? fmt(c.pctRee) + '%' : '–', `${fmt(c.kcalTot)} kcal · ${c.refLabel}`, c.pctRee == null ? 'info' : c.pctRee >= 70 && c.pctRee <= 100 ? 'ok' : 'warn', ser((x, y) => y.pctRee), c.pctRee),
-    tile('Proteine', c.protKg != null ? fmt(c.protKg, 2) + arrow((x, y) => y.protKg) : '–', `g/kg · ${fmt(d.prot)} g/die${T && c.protKg != null ? ' · ' + fmt(c.protKg / T.prot[0] * 100) + '% del target minimo' : ''}`, protTone, ser((x, y) => y.protKg), c.protKg != null && T ? c.protKg / T.prot[0] * 100 : null),
-    tile('Bilancio azotato', c.nb != null ? fmt(c.nb, 1) + arrow((x, y) => y.nb) : '–', c.nb != null ? `g N/die · catabolismo ${nbCat(c.nb)}` : 'dati insufficienti', nbTone, ser((x, y) => y.nb)),
-    tile('Urea / creatinina', c.bunCr != null ? fmt(c.bunCr, 1) + arrow((x, y) => y.bunCr) : '–', c.ucrMmol != null ? `BUN/Cr · ≈ ${fmt(c.ucrMmol)} molare` : 'servono urea e creatinina', c.bunCr == null ? 'info' : c.bunCr >= 20 ? 'warn' : 'ok', ser((x, y) => y.bunCr)),
-  ].join('');
-  const ins = insights(p, last, d).map(insightHtml).join('');
-  const tgt = T ? `<div class="card"><h3>Target del profilo</h3><dl>
-      <dt>NUTRIC (senza IL-6)</dt><dd>${T.nutric.score} · ${T.nutric.high ? 'rischio alto' : 'rischio basso'}</dd>
-      <dt>Rischio di rialimentazione</dt><dd>${T.rf.level}</dd>
-      <dt>Energia iniziale</dt><dd>${T.kcal[0] === T.kcal[1] ? T.kcal[0] : T.kcal[0] + '–' + T.kcal[1]} kcal/kg · ${fmt(T.kcal[0] * c.cw)}${T.kcal[0] === T.kcal[1] ? '' : '–' + fmt(T.kcal[1] * c.cw)} kcal</dd>
-      <dt>Proteine</dt><dd>${T.prot[0] === T.prot[1] ? fmt(T.prot[0], 1) : fmt(T.prot[0], 1) + '–' + fmt(T.prot[1], 1)} g/kg · ${fmt(T.prot[0] * c.cw)}${T.prot[0] === T.prot[1] ? '' : '–' + fmt(T.prot[1] * c.cw)} g</dd></dl>
-      <p class="hint">${esc(T.note)} Peso di calcolo ${fmt(c.cw, 1)} kg${c.abw ? ' (ABW)' : ''}. Protocollo di reparto, §6.2–6.3.</p></div>`
-    : '<div class="note">Completa il profilo di rischio (NUTRIC e rialimentazione) per avere i target personalizzati. <a href="#/p/' + p.id + '/edit">Modifica profilo</a></div>';
-  return `<p class="muted" style="margin:0 0 10px">Giornata ${last}${d.fase ? '' : ' · fase non indicata'}${c.crrt ? ' <span class="chip warn">CRRT</span>' : ''}${d.via ? ' <span class="chip">' + esc(d.via) + '</span>' : ''}</p>
-    <div class="tiles">${tiles}</div>
-    ${decisionCard(p)}
-    ${daGuardare(p)}
-    <h2>Lettura metabolica del giorno</h2>${ins || '<p class="muted">Nessuna osservazione per i dati inseriti.</p>'}
-    <h2>Profilo</h2>${tgt}`;
-}
+/* ---------- Paziente: Cruscotto, Nutrizione, Calorimetria, Esami, Muscolo, Giornate, Profilo (assets/pages.js) ---------- */
+function viewPatient(p, tab) { return NT.viewPatient(p, tab); }
 
 // Il quadro d'insieme delle tendenze più le segnalazioni più importanti (attenzione/rosso) della giornata
 function daGuardare(p) {
@@ -1585,7 +1197,7 @@ function tabTendenze(p) {
   if (dayNums(p).length < 2) return '<p class="muted">Servono almeno due giornate con dati per leggere un andamento.</p>';
   const defs = [['Bilancio azotato', 1, (d, c) => c.nb, S('nb_delta')], ['BUN/Cr', 1, (d, c) => c.bunCr], ['Urea (mg/dl)', 0, (d, c) => c.ureaP],
     ['PCR (mg/L)', 0, d => d.pcr], ['IGF-1 (ng/ml)', 0, d => d.igf1], ['Fosforo (mg/dl)', 1, d => d.p],
-    ['REE misurato (kcal)', 0, (d, c) => c.refMeasured ? c.refKcal : null], ['Energia / REE (%)', 0, (d, c) => c.pctRee],
+    ['REE misurato (kcal)', 0, (d, c) => c.refOggi ? c.refKcal : null], ['Energia / REE (%)', 0, (d, c) => c.pctRee],
     ['Proteine (g/kg)', 2, (d, c) => c.protKg, 0.2], ['Insulina (UI/die)', 0, d => d.ins]];
   const righe = defs.map(([nome, dec, f, sg]) => {
     const t = tendenza(serie(p, f), sg);
@@ -1619,7 +1231,7 @@ function tabMisure(p) {
   return `<h2>Calorimetria indiretta (giorni 3, 7, 10, 14)</h2>
     <div class="card scroll"><table><thead><tr><th>Punto</th><th>Giorno</th><th>REE kcal</th><th>RQ</th><th>%REE</th></tr></thead><tbody>${calR}</tbody></table>
       <div class="hint">Giorni 7, 10, 14 ±1; giorno 3 oppure 4. Ordine nella giornata: prelievo del mattino → calorimetria → ecografia (mai prima).</div></div>
-    <h2>Ecografia del quadricipite (giorni 3–5, 10–14, 6 mesi)</h2>
+    <!--eco--><h2>Ecografia del quadricipite (giorni 3–5 e 10–14)</h2>
     <div class="card scroll"><table><thead><tr><th>Finestra</th><th>Giorno</th><th>QMLT mm</th><th>Area RF cm²</th><th>Δ QMLT</th></tr></thead><tbody>${ecoR}</tbody></table>
       <div class="hint">Δ QMLT rispetto alla prima misura. Punto: 2/3 della distanza SIAS–rotula (terzo distale), entrambe le cosce, 3 immagini per lato.</div></div>
     ${chartCards(p, ['Massa muscolare (ecografia)'])}
@@ -1641,7 +1253,7 @@ function tabMisure(p) {
         'Salva il report (solo codice paziente). Registra REE, VO₂, VCO₂, RQ, FiO₂, PEEP, modalità, via aerea, durata, steady state, eventi e nutrizione al momento della misura.',
         'Metti REE e RQ a disposizione del team e registra se sono stati usati per la prescrizione.',
         'Controllo di qualità: RQ indicativamente 0,7–1,1; fuori range verifica perdite, FiO₂ e calibrazione.'])}</details>
-    <details class="sec"><summary>Ecografia del quadricipite</summary>
+    <!--procEco--><details class="sec"><summary>Ecografia del quadricipite</summary>
       <h3 style="margin-top:6px">Preparazione</h3>${lista([
         'Sonda lineare ad alta frequenza (7–12 MHz), gel abbondante, metro flessibile, pennarello dermografico; stesso preset in ogni sessione; salva le immagini in DICOM (o PNG con scala visibile).',
         'Paziente supino a letto piatto (o la posizione più piatta consentita), ginocchio esteso, arto rilassato, rotula verso l\'alto. Esegui l\'ecografia dopo la calorimetria.'])}
@@ -1728,14 +1340,15 @@ const patientById = id => id === 'calc' ? CALC : db.patients.find(q => q.id === 
 // Sezioni della giornata RAPIDA: i campi essenziali sempre visibili, gli altri in un blocco a scomparsa.
 // Stessi campi e stesso archivio della versione completa: i dati si possono completare in un secondo momento.
 const QSEC = [
-  { id: 'q_ctx', title: 'Fase e contesto clinico', icon: 'heart', keys: ['nora', 'sofa', 'mobil', 'infez', 'crrt', 'fase'], box: true },
+  { id: 'q_ctx', title: 'Fase e contesto clinico', icon: 'heart', keys: ['nora', 'sofa', 'mobil', 'cosc', 'ev', 'temp', 'crrt', 'aki', 'fase'], box: true },
   { id: 'q_ree', title: 'Spesa energetica (REE): dal ventilatore', icon: 'activity', keys: ['vent_vt', 'vent_fr', 'vent_etco2', 'vent_paco2'], vco: true,
     blocks: [{ title: 'Filtro HME e quoziente respiratorio', keys: ['vent_dead', 'rq_ass'] },
              { title: 'VO₂ da Fick (gittata cardiaca e saturazioni)', keys: ['co', 'hb', 'sao2', 'svo2'] },
              { title: 'Ho già un valore misurato (calorimetria o VCO₂ del ventilatore)', keys: ['ree_ic', 'vo2', 'vco2'] }] },
-  { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['gluc', 'citr'], extraTitle: 'Altre calorie non nutrizionali (glucosio, citrato)' },
+  { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['kcal_presc', 'prot_presc', 'sosp_h', 'sosp_m', 'gluc', 'citr'], extraTitle: 'Prescritto, sospensioni e altre calorie non nutrizionali (glucosio, citrato)' },
   { id: 'q_azo', title: 'Bilancio azotato', icon: 'layers', keys: ['uun', 'diuresi', 'uun_tot', 'urea_i', 'urea_f'], extra: ['tun', 'eff_urea', 'eff_vol', 'n_altro'], extraTitle: 'CRRT, azoto urinario totale, altre perdite' },
   { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg'], extraTitle: 'Altri esami (albumina, IGF-1, sodio, trigliceridi)' },
+  { id: 'q_gli', title: 'Glicemia e insulina', icon: 'zap', keys: ['ins_h', 'glic_max'], extra: ['glic_media', 'ins'], extraTitle: 'Altri dati glicemici' },
   { id: 'q_gi', title: 'Tolleranza gastrointestinale', icon: 'shield', keys: ['grv', 'vomito', 'diarrea'], extra: ['distens', 'stipsi', 'iap', 'procin'], extraTitle: 'Altri segni gastrointestinali', open: false },
 ];
 
@@ -1765,6 +1378,7 @@ function dayHead(p, n, modo) {
 function dayInit(p, n) {
   const nuovo = !p.days[n], prev = dayNums(p).filter(x => x < n).pop(), prevD = prev != null ? p.days[prev] : null;
   const d = Object.assign({}, p.days[n] || {});
+  { const i = NT.faseIdx(d.fase); if (i >= 0) d.fase = NT.FASI[i]; }
   if (nuovo && prevD) for (const k of PREFILL) if (prevD[k] != null) d[k] = prevD[k];
   return { d, prevD, nuovo, prev };
 }
@@ -1834,7 +1448,7 @@ function readDay(form) {
     if (!el) continue;
     const v = el.value.trim();
     if (v === '') continue;
-    if (f.t === 'sel') d[f.k] = v; else { const x = parseFloat(v.replace(',', '.')); if (!isNaN(x)) d[f.k] = x; }
+    if (f.t === 'sel' || f.t === 'multi') d[f.k] = v; else { const x = parseFloat(v.replace(',', '.')); if (!isNaN(x)) d[f.k] = x; }
   }
   return d;
 }
@@ -1873,6 +1487,7 @@ function updatePreview() {
   const calc = form.dataset.id === 'calc';
   if (calc) syncCalc(form);
   const p = patientById(form.dataset.id), n = +form.dataset.day;
+  NT.giornoBozza = calc ? null : n;          // serve a derived() per il REE portato avanti dai giorni precedenti
   const d = applyForm(form, calc ? {} : (p.days[n] || {})), c = derived(p, d);
   const first = c.ree.findIndex(x => x.v > 0);
   const reeRows = c.ree.map((r, i) => r.v > 0 && first === i
@@ -1910,8 +1525,8 @@ function updatePreview() {
   });
   // fase suggerita e decisione (non per il calcolo rapido, che non ha storia)
   if (!calc) {
-    const fb = $('#fasebox'); if (fb) fb.innerHTML = faseHtml(faseSuggerita(p, n, d), d);
-    const dx = $('#decbox'); if (dx) dx.innerHTML = decisioneHtml(decisione(p, n, d));
+    const fb = $('#fasebox'); if (fb) fb.innerHTML = NT.faseHtml(NT.stato(p, n, d), d);
+    const dx = $('#decbox'); if (dx) dx.innerHTML = '<div class="card">' + NT.decisioneHtml(NT.decisione(p, n, d)) + '</div>';
   }
 }
 
@@ -1963,6 +1578,7 @@ const ACTIONS = {
     if (confirm(`Eliminare ${p.code} e tutte le sue giornate? L'operazione non si può annullare.`)) { db.patients = db.patients.filter(q => q.id !== p.id); save(); location.hash = '#/'; }
   },
 };
+Object.assign(ACTIONS, NT.azioni);
 document.addEventListener('click', e => {
   const tip = e.target.closest('circle[data-tip]');                    // tocco su un punto dei grafici
   if (tip) { tip.closest('.chart').querySelector('.tip').textContent = tip.dataset.tip; return; }
@@ -1987,6 +1603,8 @@ window.addEventListener('hashchange', render);
 /* ---------- Avvio ---------- */
 // Il service worker (solo su http/https) permette di aprire l'app anche senza rete
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+// Link «?demo»: apre l'app con il paziente simulato (si elimina come ogni altro paziente)
+if (/[?&]demo/.test(location.search) && !db.patients.some(q => q.demo)) { db.patients.push(NT.demo()); save(); if (!location.hash || location.hash === '#') location.hash = '#/p/demo-sah'; }
 render();
 </script>
 </body>

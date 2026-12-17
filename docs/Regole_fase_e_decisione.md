@@ -1,0 +1,114 @@
+# Regole di fase, rientro, tolleranza e decisione
+
+Documento per la revisione. Ogni regola è una scelta dell'app costruita sulle fonti indicate: nessuna è validata per guidare da sola la dose di nutrienti, e l'evidenza è nel complesso di forza molto bassa. Le soglie segnate come «scelta dell'app» non derivano da studi e si possono cambiare nel codice (`assets/traj.js`) o, dove indicato, in Parametri.
+
+## Fase del giorno
+
+Le fasi sono tre, sovrapposte e reversibili: Acuta (catabolica precoce, instabile), Subacuta (stabilizzazione), Recupero (riabilitazione). Non esiste un marcatore validato per riconoscerle e le fonti le descrivono con caratteristiche cliniche, non con soglie: la fase va definita dalla fisiologia e dalla traiettoria, non dal giorno di ricovero. Arabi 2026 propone di inferire le transizioni dal trend giornaliero del SOFA, dall'entità dell'insulino-resistenza e dai marcatori infiammatori seriati (PCR), insieme a segni clinici (svezzamento dai vasopressori, risveglio, ripresa della mobilizzazione, fame). La tabella 3 di van Zanten 2026 chiede di avanzare solo dopo un miglioramento emodinamico e d'organo «sostenuto», di mantenere quando la risposta è incerta e di tornare indietro con un peggioramento, senza usare un singolo biomarcatore come trigger automatico. Il consenso 2023 indica la noradrenalina ≥ 0,2 µg/kg/min come dose alta. Nessuna fonte definisce numericamente «sostenuto»: i numeri qui sotto sono scelte dell'app, riviste da te prima dell'uso.
+
+**Marcatori del giorno.** Ogni marcatore disponibile è letto come concorde con l'avanzamento, sfavorevole (ma non in peggioramento), in peggioramento oppure non disponibile.
+
+- Clinica (gruppo H): noradrenalina (peggiora se sale di almeno 0,05 µg/kg/min rispetto al giorno prima; sfavorevole se ≥ 0,2), SOFA (peggiora se sale di almeno 2 punti; sfavorevole se ≥ 9 senza miglioramento), eventi acuti del giorno, CRRT appena avviata.
+- Risposta metabolica (gruppo R): PCR, rapporto urea/creatinina (BUN/Cr), insulina (UI/h massime se inserite, altrimenti UI/die), fosforo, bilancio azotato, tolleranza gastrointestinale. PCR, urea/creatinina e insulina peggiorano se aumentano sia in modo relativo (almeno `trend_pct`, 10%, sui più recenti `trend_finestra`, 3 valori) sia in modo assoluto (PCR ≥ 10 mg/L, urea/creatinina ≥ 2 punti, insulina ≥ 0,5 UI/h o 4 UI/die). Il fosforo ha due soglie con ruoli diversi: < 2,0 mg/dl (0,65 mmol/L) o un calo di almeno 0,5 mg/dl (circa 0,16 mmol/L) è intolleranza e rischio di rialimentazione (soprattutto all'avvio o a ogni aumento dell'apporto; Stoppe, Lee, Arabi 2026); sotto 0,8 mmol/L (≈ 2,5 mg/dl) il paziente non è ancora pronto per la fase tardiva, e questo ferma l'avanzamento senza far tornare indietro (scelta dell'app). Il bilancio azotato peggiora se cala di almeno `nb_delta` e resta sfavorevole se stabile ma sotto −5 g N/die. Un dato più vecchio di 2 giorni non conta.
+- Funzione (gruppo F): mobilizzazione, stato di coscienza, alimentazione per os. Contano solo per il Recupero.
+
+**Candidato del giorno.**
+
+- Acuta se c'è un peggioramento o un segnale sfavorevole clinico (gruppo H), oppure almeno due marcatori di risposta in peggioramento. Un marcatore di risposta da solo non basta.
+- Se un solo marcatore di risposta è in peggioramento o sfavorevole, i dati sono discordanti: la fase si mantiene e non si avanza.
+- Subacuta se tutti i marcatori disponibili sono concordi, con dati minimi: noradrenalina, SOFA e almeno un marcatore di risposta con due valori. Senza questi dati l'app non propone nulla.
+- Recupero se, in più, la noradrenalina è zero da almeno due giorni, il SOFA è migliorato di almeno 2 punti dal suo picco (o è ≤ 2), ci sono almeno due segnali di recupero (mobilizzazione attiva, per os, sveglio e collaborante) e nessun segnale funzionale sfavorevole (mobilizzazione impossibile, sedazione profonda).
+
+**Persistenza.** L'avanzamento di un gradino richiede che il candidato sia almeno quel gradino per `fase_giorni` giorni consecutivi (Parametri, predefinito 2, cioè circa 48 ore). Il peggioramento verso l'acuta è immediato. Il passaggio da Recupero a Subacuta per sola mancanza di segnali di recupero richiede anch'esso la persistenza. Nei giorni di attesa la fase resta quella precedente e l'app mostra «candidata: … da k giorni su N». La fase impostata da te vince sempre.
+
+**Tolleranza.** Fosforo, insulina, urea/creatinina e tolleranza gastrointestinale lavorano sulla decisione su energia e proteine e, per i soli casi di concordanza o discordanza, sull'avanzamento di fase. Schmidbauer 2026 osserva che l'intolleranza metabolica può durare oltre la fase acuta: per questo la tolleranza metabolica resta un concetto separato dalla fase.
+
+## Rientro in fase acuta
+
+Un peggioramento clinico (evento acuto: shock o peggioramento emodinamico, nuova infezione o sepsi, intervento chirurgico, ipertensione endocranica o ischemia ritardata, peggioramento respiratorio, più sedazione o curarizzazione o ipotermia; noradrenalina o SOFA in aumento oltre la soglia minima; CRRT appena avviata), oppure due marcatori di risposta in peggioramento, in un giorno in cui il paziente era già in Subacuta o Recupero è un **rientro**: la fase torna Acuta e l'episodio dura finché la fase non risale. Un singolo biomarcatore in peggioramento non fa rientrare ma ferma l'avanzamento. Se il paziente era già in fase acuta, l'evento resta segnato ma non è un rientro. La tabella 3 di van Zanten 2026 propone di tornare all'ultima esposizione tollerata e di riavanzare solo dopo un miglioramento sostenuto (ipotesi di ricerca).
+
+## Cancello di prontezza metabolica (ipotesi da osservare)
+
+È la vista, nel Cruscotto, dei marcatori concordi. Il cancello è aperto quando nessun marcatore disponibile (gruppi H e R) peggiora o è sfavorevole, con i dati minimi sopra. Sintetizza l'idea di «prontezza metabolica» di un protocollo interno di studio (PCR stabile o in calo, urea/creatinina piatta o in calo, bilancio azotato in miglioramento, nessun fosforo che cala di nuovo, su 24–48 ore) e vi aggiunge il fabbisogno insulinico (Stoppe 2024: un calo del fabbisogno di insulina e dell'UCR può indicare l'inizio della «responsività metabolica»). È un'ipotesi nuova, non pubblicata e non validata: l'app la mostra giorno per giorno (card dedicata e riga «Gate» nel grafico) perché tu la possa osservare nei pazienti, e usa la stessa concordanza per l'avanzamento di fase. Cautele: l'urea/creatinina sale in modo fisiologico dal giorno 3–4 in tutti i pazienti e continua a salire in chi sviluppa malattia critica persistente (Haines 2019), ed è confusa da diuretici, sanguinamento digestivo, insufficienza renale e CRRT (Gunst 2019); nella prima settimana può quindi tenere chiuso il cancello. Sulla soglia assoluta dell'UCR l'app usa quella di Stoppe 2024 (tabella 1): BUN/Cr tra 20 e 35 atteso, > 35 catabolismo proteico aumentato, apporto proteico alto o ridotta eliminazione renale, < 20 catabolismo ridotto o apporto basso. Paulus 2025 è citato per ≥ 20 come associato a mortalità, ma il testo originale non è stato verificato. Il cancello usa comunque il trend, non una soglia assoluta.
+
+## Rivalutazione dopo un evento
+
+Compare per 7 giorni dopo l'ultimo evento (scelta dell'app) o finché dura il rientro. Le voci si spuntano da sole guardando i dati inseriti dopo l'evento.
+
+- Stabilizzare prima di riavanzare (van Zanten 2026; Patel e McClave 2026).
+- Ultimo livello tollerato prima dell'evento e ripartenza da lì o più in basso (circa 70% del REE finché instabile).
+- Nuova misura del REE quando stabile: il REE cambia con la gravità e dopo sepsi, interventi, CRRT o cambi di sedazione (Schmidbauer 2026; corso del 24 settembre 2026).
+- Fosforo, potassio e magnesio prima di risalire (Lauwers 2025; Doig 2015).
+- Se l'apporto è stato sotto il 50% del REE per più di 5 giorni: rischio di rialimentazione, tiamina, elettroliti e risalita lenta (criteri ASPEN del protocollo di reparto).
+- PCR e urea/creatinina come nuova linea di base (Paulus 2025; Merker 2020).
+- Bilancio azotato 24–48 ore dopo il nuovo apporto (Berger 2019).
+
+## Tolleranza metabolica
+
+Da Schmidbauer 2026 (Neurocrit Care, 52 pazienti neurocritici, 317 misure): intolleranza metabolica = fosfato < 0,65 mmol/L (circa 2,0 mg/dl) e/o insulina > 1 UI/h, presente nel 32% delle osservazioni e più probabile con temperatura alta e con rapporto erogato/prescritto alto, meno nelle donne. Il protocollo di quel centro dal giorno 4: 100% del REE se insulina ≤ 1 UI/h e fosfato ≥ 0,65; 50% se 2–4 UI/h; 25% se > 4 UI/h e/o fosfato < 0,65. Tra 1 e 2 UI/h l'articolo non indica una quota: l'app mostra «intermedia» senza percentuale. Sono marcatori surrogati e non validati; l'insulina dipende anche da diabete, steroidi, catecolamine e CRRT. Serve il campo «Insulina: velocità massima nelle 24 h».
+
+## Ultimo livello tollerato
+
+È l'ultimo giorno in cui l'apporto era a posto: nessun evento acuto, tolleranza metabolica non ridotta né minima, fosforo ≥ 2,0 mg/dl, nessuna intolleranza gastrointestinale (ristagno ≥ 500 ml, vomito, 3 o più scariche, distensione), e senza intolleranza il giorno dopo (a meno che l'evento acuto la spieghi). Scelta dell'app, ispirata all'«ultima esposizione tollerata» di van Zanten 2026.
+
+## Risposta all'ultimo aumento
+
+Un aumento è +100 kcal o +0,2 g/kg rispetto al giorno prima (scelta dell'app) e conta solo se è degli ultimi 4 giorni. Si confrontano il giorno prima e i 3 successivi: urea/creatinina (in aumento dopo più proteine), fosforo (calo di almeno 0,5 mg/dl o sotto 2,0), tolleranza metabolica, tolleranza gastrointestinale, e come informazione la PCR. Esito: tollerato, non tollerato, incerto, troppo presto. È una lettura descrittiva: la risposta del singolo paziente a un gradino non è validata come guida alla dose.
+
+## Decisione su energia e proteine
+
+- Obiettivo di energia per fase: Acuta circa 70% del REE (e dose trofica 400–600 kcal/die con shock non controllato o vasopressori in aumento), Subacuta 80–100%, Recupero 100% (protocollo di reparto, consenso 2023, Arabi 2026).
+- Energia sopra il REE misurato (> 100%): riduci. Fosforo < 2,0 mg/dl: restringi temporaneamente (De Waele e van Zanten 2022). Tolleranza metabolica ridotta o minima con apporto sopra la quota indicata: riduci.
+- Quoziente respiratorio misurato > 1,0: sospetta eccesso, dopo aver escluso artefatti.
+- Proteine: target del profilo di rischio del protocollo e intervalli illustrativi per fase (0,4–0,8, 0,8–1,0, 1,0–1,2 g/kg, non validati); riduci con bilancio azotato > +3 g N/die (protocollo), urea più che raddoppiata o UCR in aumento dopo un aumento proteico (Haines 2024).
+- Se il livello di oggi è già il più basso tollerato durante un rientro: «Rientro: non avanzare».
+
+## REE di riferimento portato avanti
+
+Senza misura nella giornata si usa l'ultimo REE misurato (calorimetria o VO₂ e VCO₂, non la stima guidata) se più recente di 5 giorni (parametro «Validità del REE misurato», scelta dell'app: il protocollo ripete la misura ogni 3–4 giorni); se dopo la misura c'è stato un evento acuto l'app lo segnala «da rimisurare». Solo senza misure valide si usano 25 kcal/kg. Le equazioni predittive sono imprecise nel singolo paziente neurocritico: nello studio di Schmidbauer 2026 solo il 59% delle stime cadeva entro ±15% del REE misurato, con distorsioni oltre 200 kcal se BMI > 30.
+
+## Pagina Nutrizione fornita
+
+La pagina mostra quanto arriva davvero al paziente, senza dare ordini di dose. Obiettivo energetico di fase sul REE di quel giorno: acuta o rientro 70%, subacuta 80–100%, recupero 100% (protocollo di reparto e consenso 2023, gli stessi valori usati dalla decisione del Cruscotto). L'energia totale comprende la quota non nutrizionale (propofol 1,1 kcal/ml, glucosio 3,4 kcal/g, citrato 0,59 kcal/mmol, modificabili in Parametri). Il «prescritto» è un campo facoltativo: senza di esso la pagina non calcola la quota di prescrizione arrivata.
+
+Letture dell'andamento, tutte descrittive. Oggi sotto o sopra l'obiettivo di fase di oltre 5 punti percentuali (scelta dell'app). Sopra il 110% del REE misurato. Prescrizione non rispettata se negli ultimi 3 giorni è arrivato meno dell'85% dell'energia prescritta (scelta dell'app). Energia non nutrizionale almeno al 10% dell'energia totale, o variata di almeno 100 kcal rispetto a ieri (scelte dell'app: servono a ricordare di ricalcolare la nutrizione quando cambia il propofol). Tre giorni consecutivi sotto il 50% del REE come informazione, cinque come avviso di rischio di rialimentazione (criteri ASPEN, come nel protocollo). Proteine rispetto al target del profilo di rischio.
+
+Deficit cumulativo: somma giorno per giorno della differenza tra l'energia erogata e il REE di riferimento (e, a parte, il limite inferiore dell'obiettivo di fase); per le proteine, la differenza dal limite inferiore del target del profilo moltiplicato per il peso di calcolo. I giorni senza dato non contano. In fase acuta un deficit rispetto al REE è in parte voluto; nessuna soglia di deficit cumulativo è validata per cambiare la dose, quindi l'app lo mostra senza semaforo.
+
+Sospensioni: due campi facoltativi nella giornata (ore di sospensione e motivo: procedura o digiuno pre-operatorio, intolleranza gastrointestinale, instabilità emodinamica, problema di sonda o accesso, altro) spiegano la differenza tra prescritto ed erogato.
+
+## Obiettivi per fase e nuovi segnali di intolleranza
+
+Stoppe, Lee e Arabi 2026 (tabella 2) propongono, per fase: acuta con apporto di mantenimento (5–10 kcal/kg/die e 0,2–0,6 g/kg di proteine) con SOFA > 8, vasopressori in escalation o insufficienza d'organo grave; subacuta con salita in circa 3 giorni fino a 15–20 kcal/kg/die e 0,8–1,0 g/kg; recupero con 20–25 kcal/kg/die e 1,0–1,2 g/kg, di più con la riabilitazione. Tornare alla strategia della fase acuta in caso di deterioramento. Segnali di intolleranza metabolica: calo del fosfato > 0,16 mmol/L entro 72 ore dall'avvio (a < 0,65), glicemia > 10 mmol/L (180 mg/dl) nonostante insulina adeguata, trigliceridi > 4,5 mmol/L (400 mg/dl), urea che sale all'improvviso con creatinina stabile. L'app mostra questi numeri come riferimenti accanto alla % del REE del protocollo e ai g/kg di van Zanten 2026 (0,4–0,8, 0,8–1,0, 1,0–1,2); ora segnala anche glicemia massima > 180 mg/dl e trigliceridi > 400 mg/dl. Le fonti non coincidono sulle proteine in fase acuta (0,2–0,6, 0,4–0,8 e 1,0–1,3 nel neurocritico, Arabi 2026) né sul ristagno gastrico (500 ml nel protocollo; > 400 ml o > 250 ml in due controlli in Stoppe, Lee e Arabi 2026). Il ristagno gastrico resta a 500 ml, come nel protocollo di reparto.
+
+La stessa scheda, con le etichette (dalla letteratura, adattamento, scelta dell'app) e le fonti, è nell'app alla voce «Regole di fase e decisione, con la letteratura» della Home.
+
+## Danno renale acuto
+
+Nella giornata c'è il campo «Danno renale acuto» (no; sì senza CRRT; sì con CRRT pianificata o in corso). Con AKI senza CRRT (né pianificata) la decisione limita le proteine a 0,8 g/kg/die: propone di ridurre se si supera 0,85 g/kg e di non salire sotto il tetto (Stoppe, Lee, Arabi 2026; Wischmeyer 2023 consiglia di evitare più di 1,2 g/kg in AKI senza CRRT con SOFA ≥ 9). Con CRRT pianificata o in corso il limite non si applica. Il segnale di possibile danno con più proteine nei trial (EFFORT Protein, TARGET Protein) è nei pazienti con AKI, ma nasce da analisi per sottogruppi.
+
+## Ristagno gastrico e diarrea
+
+Quando in una giornata compaiono ristagno ≥ 500 ml, vomito, distensione o almeno 3 scariche liquide, il Cruscotto e la pagina Nutrizione mostrano una card «Focus» con i passi da seguire, ognuno etichettato per fonte. Fonti: la flow-chart del reparto sulla nutrizione enterale e sulla gestione dell'alvo (da foto del protocollo; la frequenza della metoclopramide non è leggibile), ESPEN 2023 (verificata sul testo: ristagno > 500 ml in 6 ore come indicazione a ritardare la NE e considerare procinetici; eritromicina endovena di prima scelta, di solito 100–250 mg tre volte al giorno, efficace 2–4 giorni e ridotta a un terzo dopo 72 ore; metoclopramide 10 mg 2–3 volte al giorno in alternativa; post-pilorica se persiste; NE precoce anche con diarrea; infusione continua contro bolo RR 0,42 per la diarrea), Preiser 2021, Reignier 2013 (non monitorare il ristagno non ha aumentato la polmonite), Montejo 2010 (500 ml contro 200 ml senza eventi avversi), Whelan 2008, Arabi 2026 (post-pilorica nel trauma cranico), Liu 2026 e Lieberman 2026 (contesto neurocritico) e, marcata a parte, una sintesi di OpenEvidence (antimotilità, revisione dei farmaci, probiotici, C. difficile, rischi dei procinetici, dosi della loperamide) non verificata sui testi originali. OpenEvidence ha risposto anche sulla stipsi; nel reparto esiste già una flow-chart sull'alvo e l'app non la riproduce.
+
+## Prossime misure
+
+Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ripeti» dopo un evento acuto successivo all'ultima misura e un avviso se la fase è cambiata dopo di essa. Ecografia del quadricipite: finestre giorni 3–5 e 10–14. Bilancio azotato: dopo ogni cambio di apporto proteico e almeno ogni settimana. PCR, urea e creatinina: la traiettoria conta più del singolo valore.
+
+## Fonti
+
+- Schmidbauer ML et al. Predicting energy expenditure and metabolic tolerance for medical nutrition therapy in neurocritical care. Neurocrit Care 2026. doi:10.1007/s12028-026-02728-4
+- Arabi YM et al. Feeding the injured brain: nutrients, dose, timing, and monitoring. Intensive Care Med 2026;52(3):512-526. doi:10.1007/s00134-026-08324-6
+- van Zanten ARH et al. Towards personalised protein prescription in critically ill patients during metabolic stress and recovery. Crit Care 2026 (in press). doi:10.1186/s13054-026-06327-9
+- Stoppe C et al. Toward precision in nutrition therapy. Crit Care Med 2024;53(2):e429-e440. doi:10.1097/ccm.0000000000006537
+- Patel JJ, McClave SA. Nutrition therapy in critically ill adults. N Engl J Med 2026;395(2):162-174. doi:10.1056/nejmra2506111
+- Lauwers C et al. Early phosphate changes as potential indicator of unreadiness for artificial feeding. Crit Care 2025;29:48. doi:10.1186/s13054-025-05273-2
+- Paulus MC et al. The urea-to-creatinine ratio as an emerging biomarker in critical care. Crit Care 2025;29:175. doi:10.1186/s13054-025-05396-6
+- Haines RW et al. Association between urea trajectory and protein dose in critically ill adults (EFFORT Protein). Crit Care 2024;28:24. doi:10.1186/s13054-024-04799-1
+- Haines RW et al. Elevated urea-to-creatinine ratio provides a biochemical signature of muscle catabolism and persistent critical illness after major trauma. Intensive Care Med 2019;45:1718-1731. doi:10.1007/s00134-019-05760-5
+- Gunst J, Kashani KB, Hermans G. The urea-creatinine ratio as a novel biomarker of critical illness-associated catabolism. Intensive Care Med 2019;45:1813-1815. doi:10.1007/s00134-019-05810-y
+- Stoppe C, Lee ZY, Arabi YM. Nutritional therapy and a stepwise approach in critical illness: aligning provision with metabolic phases. Curr Opin Clin Nutr Metab Care 2026;29(2):184-192. doi:10.1097/MCO.0000000000001186
+- Berger MM et al. Monitoring nutrition in the ICU. Clin Nutr 2019;38(2):584-593. doi:10.1016/j.clnu.2018.07.009
+- De Waele E, van Zanten ARH. Routine use of indirect calorimetry in critically ill patients: pros and cons. Crit Care 2022;26:123. doi:10.1186/s13054-022-04000-5
+- Corso «La gestione nutrizionale nel paziente critico», 24 settembre 2026: approccio nutrizionale al danno cerebrale e fabbisogno energetico (materiale del corso).
+- Protocollo di reparto PRO.Nria.2, rev. 0 del 15.05.2026.
