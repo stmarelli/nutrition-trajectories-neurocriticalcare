@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calorimetria indiretta con il Q-NRG+: foglio operativo</title>
+<style>
+  @page { size: A4; margin: 9mm 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 8.3pt/1.28 "Avenir Next", "Segoe UI", Arial, sans-serif; color: #221A16; background: #fff; }
+  .foglio { max-width: 210mm; margin: 0 auto; padding: 8mm 10mm; }
+  h1 { font-size: 15pt; margin: 0 0 1mm; color: #A4561F; }
+  .sotto { margin: 0 0 2mm; color: #5a4a40; }
+  .campi { display: flex; flex-wrap: wrap; gap: 1mm 5mm; border-top: 2px solid #D18F2F; border-bottom: 1px solid #E7D5C4; padding: 1.6mm 0; margin-bottom: 1.6mm; }
+  .campi span { white-space: nowrap; }
+  .limiti { background: #FAECDD; border-left: 4px solid #D18F2F; padding: 1.2mm 2.4mm; margin-bottom: 1.6mm; font-weight: 600; }
+  .nota { background: #fff7e8; border: 1px dashed #D18F2F; padding: 1.2mm 2.4mm; margin-bottom: 2mm; }
+  .colonne { column-count: 2; column-gap: 7mm; }
+  h2 { font-size: 8.8pt; margin: 2.2mm 0 .8mm; color: #fff; background: #A4561F; padding: .6mm 2mm; border-radius: 1.5mm; break-after: avoid; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding-left: 4.6mm; position: relative; margin-bottom: 1mm; break-inside: avoid; }
+  li::before { content: "☐"; position: absolute; left: 0; top: 0; }
+  li.s::before { content: "◇"; color: #A4561F; font-weight: 700; }
+  .canopy { margin-top: 2mm; border-top: 1px solid #E7D5C4; padding-top: 1.4mm; }
+  .canopy b { color: #A4561F; }
+  .piede { margin-top: 2mm; border-top: 2px solid #D18F2F; padding-top: 1.2mm; font-size: 7pt; color: #5a4a40; }
+  .stampa { margin: 0 0 4mm; }
+  .stampa button { background: #A4561F; color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  @media print { .stampa { display: none; } .foglio { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<div class="foglio">
+<p class="stampa"><button onclick="window.print()">Stampa o salva in PDF</button></p>
+<h1>Calorimetria indiretta con il Q-NRG+: paziente ventilato</h1>
+<p class="sotto">Una pagina da tenere al letto, nell'ordine di esecuzione. Durata massima 30 minuti. Giorni previsti dal protocollo di misura: 3, 7, 10, 14.</p>
+<div class="campi"><span>Codice paziente ________</span><span>Giorno di degenza ____</span><span>Data __/__/____</span><span>Ora __:__</span><span>Operatore (cod.) ________</span><span>2° operatore (cod.) ________</span></div>
+<div class="limiti">Limiti in ventilato (manuale par. 3.8.2): FiO₂ ≤ 70% | PIP ≤ 30 cmH₂O | nessuna perdita nel circuito | max 30 minuti per test</div>
+<div class="nota"><b>◇</b> = voce che riguarda un eventuale studio osservazionale: <b>ignorala se il paziente non è arruolato</b>. Le altre voci valgono sempre.</div>
+
+<div class="colonne">
+<h2>1. PRIMA: controlli al letto</h2>
+<ul>
+  <li class="s"><b>Consenso e giorno.</b> Solo in studio: consenso valido e giorno previsto (3, o 4 se il consenso è del giorno 3; 7, 10, 14, con ± 1 giorno). Fuori studio la misura si ripete quando serve: dopo un evento acuto, un cambio di fase, un intervento o un cambio di sedazione.</li>
+  <li><b>Non eseguire se:</b> perdite d'aria (cuffia, fistola, drenaggio), ECMO o rimozione di CO₂, instabilità emodinamica o respiratoria, agitazione, brividi, crisi, PIC non controllata (oltre 20-22 mmHg), FiO₂ o PIP oltre i limiti, o se la disconnessione dà ipossiemia o bradicardia.</li>
+  <li class="s">Se non si esegue, nella scheda dati dello studio: «Calorimetria eseguita» = No e il motivo.</li>
+  <li><b>30 minuti di calma.</b> Nessuna modifica di FiO₂, PEEP o modalità; nessuna aspirazione, mobilizzazione, fisioterapia, igiene, trasporto, bolo di sedazione o di bloccanti. Se possibile, misurare in concomitanza al cambio del filtro paziente.</li>
+  <li><b>Nutrizione.</b> Annotare lo stato (continua, boli, PN, digiuno) e l'ora dell'ultimo bolo. Si misura con la nutrizione in corso.</li>
+  <li><b>Persone e monitor.</b> Secondo operatore (infermiere o medico) che fissa il tubo e sorveglia; ECG, SpO₂, PA, PIC attivi; allarmi del ventilatore accesi; inalatori e nebulizzatori scollegati.</li>
+</ul>
+
+<h2>2. PREPARARE IL Q-NRG+ (lontano dal letto)</h2>
+<ul>
+  <li>Accendere (ON/OFF per 2 secondi) e attendere 5 minuti di riscaldamento. Batteria sufficiente per 30 minuti, altrimenti cavo di rete. Spazio libero di 25 cm attorno e lontano dalla porta di scarico del ventilatore.</li>
+  <li><b>Paziente: solo il codice.</b> Nuovo Test, Nuovo Paziente: cognome e nome = codice del paziente; data di nascita = 01/01 dell'anno di nascita; sesso, peso e altezza attuali. Mai nome, iniziali o data di nascita reali.</li>
+  <li>VENTILATORE, poi la configurazione con o senza umidificatore.</li>
+  <li><b>Calibrare il pneumotacografo, ad ogni test.</b> Flow-REE monouso nuovo; tubi per colore (blu con blu, trasparente con bianco); calibrazione guidata, poi OK per la calibrazione automatica. Lasciare il Flow-REE collegato.</li>
+  <li><b>Accessori monouso nuovi</b> (confezione ICU), integri. Configurazione: con umidificatore, filtro antibatterico/antivirale standard (A-182-300-007), oppure connettore paziente ICU (C05257-01-60) con filtro idrofobico (C05187-01-60); senza umidificatore, filtro HME (A-182-300-006). Non usare l'HME con l'umidificatore (resistenza, intasamento). Se il paziente non tollera più di 14 mL di spazio morto: connettore ICU con umidificatore attivo.</li>
+</ul>
+
+<h2>3. COLLEGARE (il più in fretta possibile)</h2>
+<ul>
+  <li>Connettore ventilatore sulla porta inspiratoria, subito dopo il filtro antibatterico; linea di campionamento del ventilatore (estremità gialla) alla porta «Ventilatore» del Q-NRG+.</li>
+  <li>Filtro (o connettore ICU) e Flow-REE in serie nel circuito; linea di campionamento del paziente alla porta «Paziente» (con il filtro idrofobico, se usato). Tutti i tubi rivolti verso l'alto.</li>
+  <li>Apertura del circuito breve; preossigenare se serve. Ricontrollare subito ventilatore, allarmi, connessioni (colori) e assenza di perdite.</li>
+  <li>Attendere la calibrazione automatica (circa 1 minuto) e premere INIZIA.</li>
+</ul>
+
+<h2>4. DURANTE (massimo 30 minuti)</h2>
+<ul>
+  <li>Non toccare paziente né circuito; FiO₂ costante. Con MARKER annotare tosse, desaturazione, allarmi, perdite.</li>
+  <li>I primi dati arrivano dopo circa 90 secondi, i valori si aggiornano ogni 30 secondi, il salvataggio parte da solo dopo 2 minuti.</li>
+  <li><b>Steady state.</b> Dopo almeno 10 minuti guardare Media e Variabilità (coefficiente di variazione di VO₂ e VCO₂): servono 5 minuti consecutivi con variabilità ≤ 10%. Se ci sono, Salva Test. Altrimenti proseguire fino a 30 minuti; se non si raggiunge, ripetere una sola volta nello stesso giorno.</li>
+  <li><b>Interrompere subito</b> (Interrompi) per SpO₂ persistentemente &lt; 90%, aumento sostenuto della PIC, instabilità emodinamica o aritmia grave, disconnessione o estubazione, richiesta del medico. Ripristinare il circuito, stabilizzare; in studio, scheda Eventi Avversi.</li>
+</ul>
+
+<h2>5. DOPO</h2>
+<ul>
+  <li>Info sul Q-NRG+: temperatura corporea, livello di sedazione, periodo di digiuno, posizione, scopo, operatore con il codice.</li>
+  <li><b>Revisione Test:</b> Rimuovi Artefatti; Intervallo Media sui 5 minuti più stabili (o i migliori 5 minuti in automatico). RQ fuori da 0,7-1,1: controllare perdite, FiO₂ e calibrazione; il valore si registra comunque e si segnala.</li>
+  <li>Ripristinare il circuito originale, togliere il filtro aggiunto solo per il test, ricontrollare ventilatore e paziente.</li>
+  <li>Smaltire il monouso (Flow-REE, confezione ICU, filtro, connettore); filtro idrofobico da sostituire ogni giorno o dopo 5 test. Disinfettare le superfici (manuale Q-NRG+, par. 5.2); igiene delle mani.</li>
+  <li><b>Esportare e archiviare</b> (USB, PDF o CSV): solo il CSV si può anonimizzare, per questo sul dispositivo va il solo codice. Report nel fascicolo (in studio, nel fascicolo di studio).</li>
+  <li><b>Cartella e team:</b> REE e RQ in nota di diario e al team curante; chiedere se il risultato è stato usato e come. Nell'app: inserisci il REE nella giornata (campo «REE misurato») così diventa il riferimento dei giorni successivi.</li>
+  <li class="s">Scheda dati dello studio (solo se arruolato): data, ora, durata, modalità, via aerea, ventilazione, FiO₂, PEEP, nutrizione e ora dell'ultimo bolo, sedazione, temperatura, steady state, misura ripetuta, REE, VO₂, VCO₂, RQ, evento, uso del risultato, operatore.</li>
+  <li>Guasti o incidenti del dispositivo: segnalare al fabbricante e al referente per la vigilanza.</li>
+</ul>
+</div>
+
+<div class="canopy"><b>Se il paziente respira spontaneamente (canopy)</b> · Solo se la dotazione canopy è disponibile e il paziente è sveglio e collaborante, sotto supervisione medica; altrimenti la misura non si esegue (non ventilato e canopy non disponibile). Q-NRG+ mai sul letto; casco sul paziente solo a pompa di diluizione attiva; mai lasciare il paziente solo con il casco; regolare il flusso per una FeCO₂ tra 0,7% e 1,5% e non mediare su intervalli con aggiustamenti. Dettagli: manuale Q-NRG+, par. 3.9.</div>
+<div class="piede">Calorimetria Q-NRG+ · foglio operativo · Prevale il manuale utente Q-NRG+ ed. 7.1 (REF C04717-01-91). Strumento di supporto: la decisione di eseguire o interrompere la misura è del medico.</div>
+</div>
+</body>
+</html>

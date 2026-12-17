@@ -12,6 +12,8 @@ const log = (ok, msg) => { out.textContent += (ok ? 'OK   ' : 'FAIL ') + msg + '
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const frame = document.getElementById('app');
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
+// Parole che non devono comparire nei file pubblici (spezzate, così non compaiono nemmeno qui)
+const VIETATE = new RegExp(['NN' + 'T', 'Neuro' + 'NutriTraj', 'RED' + 'Cap', 'e' + 'CRF'].join('|'));
 
 function fill(win, name, value) {
   const el = win.document.querySelector(`[name="${name}"]`);
@@ -397,7 +399,7 @@ async function run() {
     log(all(W, 'tbody tr').length === 4 && all(W, 'details.sec').length === 1 && !/NaN|undefined/.test(txt(W, '#view')), `pagina Calorimetria: calendario (${all(W, 'tbody tr').length} righe), 1 procedura, senza NaN`);
     log(txt(W, '#view').includes('da eseguire nei giorni 6–8'), 'pagina Calorimetria: finestre mancanti indicate');
     W.location.hash = '#/p/mis1/muscolo'; await sleep(150);
-    log(txt(W, '#title') === 'Ecografia muscolare' && all(W, 'tbody tr').length === 2 && all(W, '.chart').length >= 3 && all(W, 'details.sec').length === 1 && (txt(W, '#view').includes('−13,6%') || txt(W, '#view').includes('-13,6%')) && !/NaN|undefined/.test(txt(W, '#view')), `pagina Muscolo: 2 finestre (g3–5, g10–14, senza i 6 mesi), ${all(W, '.chart').length} grafici, Δ QMLT visibile, senza NaN`);
+    log(txt(W, '#title') === 'Ecografia muscolare' && all(W, '#mubox svg.tj').length === 1 && all(W, '.nu-d tbody tr').length === 2 && all(W, 'details.sec').length === 1 && all(W, '.tile').length === 6 && (txt(W, '#view').includes('−13,6%') || txt(W, '#view').includes('-13,6%')) && !/NaN|undefined/.test(txt(W, '#view')), `pagina Muscolo: grafico, 2 misure in tabella, 6 segnali, Δ QMLT visibile, strumento DICOM, senza NaN`);
     const dm = W.document.documentElement; log(dm.scrollWidth <= W.innerWidth, `larghezza scheda Misure: ${dm.scrollWidth}px <= ${W.innerWidth}px`);
     W.location.hash = '#/p/mis1/d/12'; await sleep(150);
     const fm = W.document.querySelector('form'); log(!!fm.elements['ed_rf1'] && !!fm.elements['es_csa3'] && all(W, '.grid3').length === 6 && !!fm.elements['cal_steady'] && !!fm.elements['gluc'], 'form giornata: griglia ecografica (6 righe da 3), campi calorimetria, glucosio e citrato');
@@ -507,7 +509,7 @@ async function run() {
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(txt(W, '.tiles').includes('Stoppe 2024') && !txt(W, '.tiles').includes('Paulus'), 'urea/creatinina nel cruscotto: riferimento 20–35 e soglia di allerta 35 (Stoppe 2024)');
     W.location.hash = '#/regole'; await sleep(200);
-    log(all(W, '.rsez').length === 9 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 9 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
+    log(all(W, '.rsez').length === 10 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 10 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
     W.location.hash = '#/'; await sleep(200);
     log(!!W.document.querySelector('a[href="#/regole"]'), 'home: link alla scheda delle regole');
     // AKI senza CRRT: tetto di 0,8 g/kg; focus gastrointestinale
@@ -521,6 +523,34 @@ async function run() {
     log(v5_h.includes('metoclopramide 10 mg') && v5_h.includes('Protocollo di reparto') && v5_h.includes('OpenEvidence') && v5_h.includes('segnali d\'allarme') && v5_h.includes('Noradrenalina ≥ 0,3') && v5_h.includes('Non sospendere la nutrizione enterale per la diarrea') && v5_h.includes('Reignier 2013') && !/NaN|undefined/.test(v5_h) && v5_N.giHtml(v5_p, 2, { grv: 100 }) === '', 'focus GI: card con flow-chart del reparto, procinetici, post-pilorica, diarrea, segnali d\'allarme e fonti');
     const v5_pp = gg('v5b', { 1: { procin: 'Eritromicina', grv: 600 }, 2: { procin: 'Eritromicina', grv: 600 } });
     log(v5_N.giHtml(v5_pp, 3, { procin: 'Eritromicina', grv: 650 }).includes('da 3 giorni') && v5_N.giHtml(v5_pp, 3, { procin: 'Eritromicina', grv: 650 }).includes('un terzo dopo 72 ore'), 'focus GI: procinetico in corso da 3 giorni → avviso (l\'effetto cala dopo 72 ore, ESPEN 2023)');
+    // pagina Muscolo: esposizione per fase e giorni di ricovero, variazioni, strumento DICOM
+    const v6_p = DB().patients.find(q => q.demo), v6_st = v1_NT.muscStat(v6_p);
+    log(v6_st.sess.length === 2 && v6_st.ac === 10 && v6_st.rien === 1 && v6_st.rischio === 'alto' && near(v6_st.ultima.pQ, -15, 0.7) && near(v6_st.ultima.pA, -27.8, 0.7) && v1_NT.muscLettura(v6_st.ultima.pA, 'area', 2)[1] === 'perdita rilevante', `muscolo: esposizione del simulato (${v6_st.ac} giorni in acuta, ${v6_st.rien} rientro, rischio ${v6_st.rischio}) e variazioni (QMLT ${Math.round(v6_st.ultima.pQ)}%, area ${Math.round(v6_st.ultima.pA)}%)`);
+    const v6_l = v1_NT.muscLettura;
+    log(v6_l(-2, 'area', 1)[1] === 'entro l\'errore' && v6_l(-5, 'area', 1)[1] === 'possibile perdita' && v6_l(-13, 'area', 1)[1] === 'perdita rilevante' && v6_l(-13, 'spess', 1)[1] === 'possibile perdita' && v6_l(-16, 'spess', 1)[1] === 'perdita rilevante' && v6_l(4, 'area', 1)[1] === 'in aumento' && v6_l(-4, 'area', 6)[1] === 'entro l\'errore', 'muscolo: soglie di variazione (sotto 3% errore, 12% area, 15% spessore; errore = almeno 3% o la variabilità delle immagini)');
+    log(v1_NT.muscStat(gg('m0', { 1: { nora: 0 } })).rischio === 'basso' && v1_NT.muscStat(gg('m1', { 1: { nora: 0.5, sofa: 12 }, 2: { nora: 0.5, sofa: 12 }, 3: { nora: 0.5, sofa: 12 } })).rischio === 'medio', 'muscolo: classe di rischio (pochi giorni e nessuna fase acuta: basso; 3 giorni in fase acuta: medio)');
+    W.localStorage.setItem('nutrineuro.eco.v1', JSON.stringify([
+      { codice: 'ESEMPIO-SAH', giorno: 'G5', lato: 'SX', muscolo: 'RF', numero: 3, operatore: 'AB', area: 3.1, rf: 10.2, vi: 8.4 },
+      { codice: 'ESEMPIO-SAH', giorno: 'G5', lato: 'DX', muscolo: 'RF', numero: 1, operatore: 'AB', area: 3.3, rf: 11.0, vi: 8.9 },
+      { codice: 'ESEMPIO-SAH', giorno: 'G40', lato: 'DX', muscolo: 'RF', numero: 1, operatore: 'AB', area: 3, rf: 10, vi: 8 },
+      { codice: 'ESEMPIO-SAH', giorno: 'G5', lato: 'DX', muscolo: 'VL', numero: 1, operatore: 'AB', pa: 12, fl: 60 },
+      { codice: 'ALTRO-PAZ', giorno: 'G5', lato: 'DX', muscolo: 'RF', numero: 2, operatore: 'AB', area: 3, rf: 10, vi: 8 }]));
+    const v6_e = v1_NT.ecoRighe(v6_p);
+    log(v6_e.nuove.length === 6 && v6_e.diverse.length === 0 && v6_e.senzaGiorno.join() === '40' && v6_e.pennazione === 1, `strumento DICOM: tabella condivisa letta per il codice del paziente (${v6_e.nuove.length} valori nuovi, giorno 40 senza giornata, 1 pennazione, altro paziente ignorato)`);
+    W.location.hash = '#/p/demo-sah/muscolo'; await sleep(200);
+    log(txt(W, '#view').includes('Strumento integrato') && txt(W, '#view').includes('Importa 6 nuove') && !!W.document.querySelector('a[href^="assets/eco.html?codice=ESEMPIO-SAH"]') && txt(W, '#view').includes('Perdita muscolare attesa: alto'), 'pagina Muscolo: card dello strumento (link con codice e giorno) e importazione in attesa');
+    clk(W.document.querySelector('[data-act=ecoImporta]')); await sleep(200);
+    const v6_d5 = DB().patients.find(q => q.demo).days[5];
+    log(v6_d5.es_rf3 === 10.2 && v6_d5.es_vi3 === 8.4 && v6_d5.es_csa3 === 3.1 && v6_d5.ed_rf1 === 11 && v6_d5.ed_csa1 === 3.3 && v1_NT.ecoRighe(DB().patients.find(q => q.demo)).nuove.length === 0, 'importazione: le misure entrano nei campi della giornata (retto femorale, vasto intermedio, area; destra e sinistra)');
+    const v6_html = await (await fetch('../assets/eco.html')).text();
+    log(!VIETATE.test(v6_html) && v6_html.includes('nutrineuro.eco.v1') && v6_html.includes('Content-Security-Policy'), 'strumento DICOM dell\'app: senza riferimenti allo studio, tabella condivisa, nessuna rete (CSP)');
+    const v6_f = document.createElement('iframe'); v6_f.src = '../assets/eco.html?codice=prova-1&giorno=12'; document.body.appendChild(v6_f); await sleep(500);
+    log(v6_f.contentDocument.getElementById('codice').value === 'PROVA-1' && v6_f.contentDocument.getElementById('giorno').value === 'G12', 'strumento DICOM: codice e giorno precompilati dall\'indirizzo'); v6_f.remove();
+    W.localStorage.removeItem('nutrineuro.eco.v1');
+    // foglio operativo della calorimetria
+    W.location.hash = '#/p/demo-sah/calorimetria'; await sleep(200);
+    const v7_h = await (await fetch('../assets/fogli/calorimetria_qnrg.html')).text(), v7_r = await fetch('../assets/fogli/calorimetria_qnrg.pdf');
+    log(!!W.document.querySelector('a[href="assets/fogli/calorimetria_qnrg.pdf"][download]') && !!W.document.querySelector('a[href="assets/fogli/calorimetria_qnrg.html"]') && txt(W, '#view').includes('ignorale se il paziente non è arruolato') && v7_r.ok && (await v7_r.arrayBuffer()).byteLength > 20000 && !VIETATE.test(v7_h) && v7_h.includes('Q-NRG+') && v7_h.includes('ignorala se il paziente non è arruolato'), 'calorimetria: scheda con download del foglio operativo (PDF e versione stampabile), voci di studio da ignorare se non arruolato, senza riferimenti allo studio');
     // pagina Nutrizione fornita del paziente simulato
     const v2_st = v1_NT.nutrStat(DB().patients[0]);
     log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');

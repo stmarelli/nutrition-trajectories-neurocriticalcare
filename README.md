@@ -28,6 +28,8 @@ Per provare tutto senza inserire dati: «Prova con un paziente simulato» nella 
 - `index.html`: schema dei campi, calcoli (REE, bilancio azotato, UCR), lettura metabolica, tendenze, grafici e schede della giornata.
 - `assets/traj.js`: fasi, eventi e rientro, tolleranza metabolica, ultimo livello tollerato, risposta all'ultimo aumento, decisione, rivalutazione, prossime misure e grafico della traiettoria.
 - `assets/pages.js`: home, struttura del paziente, Cruscotto e paziente simulato.
+- `assets/muscolo.js` e `assets/eco.html`: pagina Muscolo (esposizione per fase e giorni di ricovero, variazioni, importazione) e strumento di misura su DICOM.
+- `assets/fogli/`: foglio operativo della calorimetria con il Q-NRG+ (PDF e versione stampabile).
 - `assets/gi.js`: focus gastrointestinale (ristagno, vomito, distensione, diarrea) con passi del protocollo di reparto e letteratura.
 - `assets/regole.js`: scheda «Regole e letteratura» (fase, cancello, decisione con etichette e fonti).
 - `assets/nutrizione.js`: pagina Nutrizione fornita (grafico, riepilogo per fase, letture dell'andamento, deficit cumulativo).

@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<!--
+  Eco quadricipite: misura assistita su immagini DICOM (retto femorale e vasto laterale).
+  Area, spessori RF e VI, QMLT, angolo di pennazione e lunghezza del fascicolo, con tabella delle medie e immagine con i tracciati.
+
+  COME SI USA: apri il file (si apre nel browser), poi "Apri DICOM" o trascina il file.
+  Tasti: 1 area, 2 spessore RF, 3 spessore VI, 4 linea unica, 5 pennazione, R righello, Invio chiude il
+  contorno, Backspace toglie l'ultimo punto, Canc o Esc cancella la misura scelta.
+  Le misure aggiunte alla tabella restano nel browser e l'app (scheda Muscolo) le importa nelle giornate del paziente.
+
+  PRIVACY: tutto avviene sul dispositivo; la pagina non può collegarsi a internet (vedi la riga
+  Content-Security-Policy). Nome, ID, date e struttura del DICOM non vengono mostrati né salvati.
+  La tabella contiene solo il codice del paziente e le misure.
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Eco quadricipite</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { height: 100vh; display: flex; flex-direction: column; font: 14px/1.4 "Avenir Next", "Segoe UI", Arial, sans-serif; color: #221A16; }
+  header { background: #FAECDD; border-bottom: 5px solid #D18F2F; padding: 8px 18px; display: flex; gap: 18px; align-items: center; }
+  h1 { font-size: 18px; }
+  h2 { font-size: 13px; color: #A4561F; margin-bottom: 6px; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #area { flex: 1; min-width: 0; background: #111; display: flex; align-items: center; justify-content: center; overflow: hidden; color: #999; user-select: none; }
+  canvas { cursor: crosshair; display: none; }
+  aside { width: 390px; padding: 12px 14px; overflow-y: auto; border-left: 1px solid #E7D5C4; }
+  section { margin-bottom: 14px; }
+  button, input, select { font: inherit; }
+  button { background: #A4561F; color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+  button:disabled { background: #cbb8a8; cursor: default; }
+  .secondario { background: #fff; color: #A4561F; border: 1px solid #A4561F; }
+  .griglia { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .griglia input, .griglia select { width: 92px; padding: 2px 4px; }
+  .griglia .larga { grid-column: 1 / -1; }
+  .griglia .larga select { width: 260px; }
+  .spunta { justify-content: flex-start; align-items: flex-start; margin: 6px 0; font-size: 13px; }
+  .strumento { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; }
+  .strumento button { width: 150px; text-align: left; background: #fff; color: #221A16; border: 1px solid #E7D5C4; border-left: 6px solid var(--c); padding: 4px 8px; }
+  .strumento button.attivo { background: #221A16; color: #fff; border-color: #221A16; border-left-color: var(--c); }
+  .strumento span { font-size: 18px; font-weight: 700; }
+  #somma { font-weight: 700; margin: 5px 0; }
+  #aiuto { min-height: 100px; margin: 6px 0; padding: 6px 8px; background: #FAECDD; border-radius: 4px; font-size: 12.5px; }
+  #aiuto ul, details ul { padding-left: 16px; }
+  details { margin-bottom: 8px; font-size: 12.5px; }
+  summary { cursor: pointer; color: #A4561F; font-weight: 700; margin-bottom: 4px; }
+  svg { display: block; width: 100%; margin-bottom: 4px; }
+  #nota { flex: 1; padding: 2px 5px; }
+  .nota { font-size: 12px; color: #6B625C; }
+  .messaggio, #messaggi div, #controlli div { padding: 5px 8px; margin-bottom: 5px; border-radius: 4px; font-size: 13px; }
+  .errore { background: #F6D5D1; } .avviso { background: #FBEBC4; } .ok { background: #D9EEDF; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 9px; }
+  caption { text-align: left; font-weight: 700; padding: 2px 0; }
+  th, td { text-align: right; padding: 2px 4px; border-bottom: 1px solid #E7D5C4; }
+  th { background: #FAECDD; }
+  tr.media td { font-weight: 700; border-top: 2px solid #A4561F; }
+  td button { background: none; color: #9B2C22; padding: 0 4px; }
+  code { font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Eco quadricipite</h1>
+  <a id="torna" href="../index.html" class="nota" style="margin-left:auto">← Torna all'app</a>
+  <button id="apri">Apri DICOM</button>
+  <input type="file" id="file" hidden>
+  <span class="nota" id="info">Versione 0.4 · nessun file aperto</span>
+</header>
+<main>
+  <div id="area"><span id="vuoto">Trascina qui un file DICOM</span><canvas id="tela"></canvas></div>
+  <aside>
+    <div id="messaggi"></div>
+    <section>
+      <h2>Di chi è l'immagine</h2>
+      <div class="griglia">
+        <label class="larga">Sezione <select id="tipo"><option value="T">trasversale · retto femorale</option><option value="L">longitudinale · vasto laterale</option></select></label>
+        <label>Codice <input type="text" id="codice" placeholder="come nell'app" autocomplete="off"></label>
+        <label>Giorno <select id="giorno"><option value="">scegli</option><option>G1</option><option>G2</option><option>G3</option><option>G4</option><option>G5</option><option>G6</option><option>G7</option><option>G8</option><option>G9</option><option>G10</option><option>G11</option><option>G12</option><option>G13</option><option>G14</option><option>G15</option><option>G16</option><option>G17</option><option>G18</option><option>G19</option><option>G20</option><option>G21</option><option>G22</option><option>G23</option><option>G24</option><option>G25</option><option>G26</option><option>G27</option><option>G28</option><option>G29</option><option>G30</option><option>G31</option><option>G32</option><option>G33</option><option>G34</option><option>G35</option><option>G36</option><option>G37</option><option>G38</option><option>G39</option><option>G40</option><option>G41</option><option>G42</option><option>G43</option><option>G44</option><option>G45</option><option>G46</option><option>G47</option><option>G48</option><option>G49</option><option>G50</option><option>G51</option><option>G52</option><option>G53</option><option>G54</option><option>G55</option><option>G56</option><option>G57</option><option>G58</option><option>G59</option><option>G60</option></select></label>
+        <label>Lato <select id="lato"><option value="">scegli</option><option>DX</option><option>SX</option></select></label>
+        <label>Immagine <select id="numero"><option>1</option><option>2</option><option>3</option></select></label>
+        <label>Operatore <input type="text" id="operatore" placeholder="codice" autocomplete="off"></label>
+      </div>
+    </section>
+    <section>
+      <h2>Misure</h2>
+      <details>
+        <summary>Come misurare bene: schema e regole</summary>
+        <div id="guida-T">
+        <svg viewBox="0 0 360 220" role="img" aria-label="Schema delle misure sul quadricipite">
+          <rect width="360" height="220" fill="#1c1c1c"/>
+          <path d="M120 220 Q196 150 285 220 Z" fill="#000"/>
+          <path d="M55 78 C75 56 125 49 180 49 C240 49 292 58 310 76 C290 102 232 112 180 112 C122 112 72 102 55 78 Z" fill="#3a3a3a" stroke="#FFD166" stroke-width="1.6" stroke-dasharray="5 3"/>
+          <path d="M0 50 Q180 40 360 52" fill="none" stroke="#e8e8e8" stroke-width="4"/>
+          <path d="M0 104 C60 108 100 115 180 115 C260 115 300 108 360 100" fill="none" stroke="#e8e8e8" stroke-width="4"/>
+          <path d="M120 220 Q196 150 285 220" fill="none" stroke="#fff" stroke-width="5"/>
+          <path d="M168 49 V112 M162 49 H174 M162 112 H174" stroke="#FF8A1F" stroke-width="2.4"/>
+          <path d="M168 118 V187 M162 118 H174 M162 187 H174" stroke="#5CC8FF" stroke-width="2.4"/>
+          <path d="M184 49 L197 183 M178 49 H190 M191 183 H203" stroke="#6EE07A" stroke-width="2.4"/>
+          <g font-size="12" font-family="Avenir Next, Arial, sans-serif" fill="#fff">
+            <text x="8" y="22">cute e sottocute</text>
+            <text x="72" y="79" fill="#FFD166">area RF</text>
+            <text x="160" y="101" fill="#FF8A1F" text-anchor="end">spessore RF</text>
+            <text x="160" y="157" fill="#5CC8FF" text-anchor="end">spessore VI</text>
+            <text x="201" y="150" fill="#6EE07A">linea unica</text>
+            <text x="244" y="133" fill="#bbb">fascia</text>
+            <text x="270" y="200">femore</text>
+          </g>
+        </svg>
+        <p>Misura solo se:</p>
+        <ul>
+          <li>retto femorale, vasto intermedio e femore si riconoscono</li>
+          <li>il femore è chiaro e continuo (sonda perpendicolare)</li>
+          <li>la superficie è convessa, non schiacciata dalla sonda</li>
+          <li>la profondità è la stessa delle altre sessioni</li>
+        </ul>
+        <p>Altrimenti: NE, scrivendo il motivo nelle note.</p>
+        </div>
+        <div id="guida-L" hidden>
+        <svg viewBox="0 0 320 160" role="img" aria-label="Schema di angolo di pennazione e lunghezza del fascicolo">
+          <rect width="320" height="160" fill="#1c1c1c"/>
+          <rect width="100" height="160" fill="#4a4540"/>
+          <path d="M100 0 V160" stroke="#fff" stroke-dasharray="4 3"/>
+          <path d="M0 30 H320 M0 112 H320" stroke="#e8e8e8" stroke-width="3.5"/>
+          <path d="M0 147 H320" stroke="#fff" stroke-width="5"/>
+          <path d="M290 112 L100 54" stroke="#C9A0FF" stroke-width="2.6"/>
+          <path d="M100 54 L22 30" stroke="#C9A0FF" stroke-width="2.2" stroke-dasharray="6 4"/>
+          <path d="M100 30 V54 M94 30 H106 M94 54 H106" stroke="#FF8A1F" stroke-width="2.4"/>
+          <path d="M245 112 A45 45 0 0 1 247 99" fill="none" stroke="#5CC8FF" stroke-width="2"/>
+          <g font-size="10.5" font-family="Avenir Next, Arial, sans-serif" fill="#fff">
+            <text x="112" y="23">aponeurosi superficiale</text>
+            <text x="112" y="126">aponeurosi profonda</text>
+            <text x="112" y="142">femore</text>
+            <text x="232" y="62">vasto laterale</text>
+            <text x="8" y="92">fuori</text><text x="8" y="104">immagine</text>
+            <text x="90" y="46" fill="#FF8A1F" text-anchor="end" font-size="13">h</text>
+            <text x="238" y="108" fill="#5CC8FF" text-anchor="end" font-size="12">PA</text>
+          </g>
+        </svg>
+        <p>Misura solo se:</p>
+        <ul>
+          <li>la sonda è in lungo, 5 cm all'esterno del segno</li>
+          <li>le due aponeurosi sono chiare e circa parallele, il femore è brillante</li>
+          <li>si vede almeno un fascicolo che arriva sull'aponeurosi profonda</li>
+        </ul>
+        <p>Il fascicolo calcolato è una stima: più è lungo il tratto fuori immagine, più è incerta.</p>
+        </div>
+      </details>
+      <div id="strumenti"></div>
+      <div id="aiuto"></div>
+      <div id="somma"></div>
+      <div id="controlli"></div>
+      <label class="spunta" id="riga-verticale"><input type="checkbox" id="verticale" checked> Spessori RF e VI verticali, al centro del retto femorale</label>
+      <p><button id="cancella" class="secondario">Cancella la misura scelta</button></p>
+      <label style="margin:8px 0">Note <input type="text" id="nota" autocomplete="off" placeholder="se manca una misura, scrivi perché (NE)"></label>
+      <button id="aggiungi" disabled>Aggiungi alla tabella</button>
+    </section>
+    <section>
+      <h2>Tabella</h2>
+      <div id="tabella"></div>
+      <p style="display:flex; gap:8px; flex-wrap:wrap"><button id="csv-immagini" class="secondario">Esporta la tabella (CSV)</button></p>
+      <div class="nota">La tabella resta solo in questo browser: esportala alla fine di ogni sessione.</div>
+    </section>
+    <section>
+      <h2>File dell'immagine</h2>
+      <label class="spunta"><input type="checkbox" id="controllato"> Ho guardato l'immagine: non ci sono nomi né altri identificativi.</label>
+      <div class="nota">Copia pseudonimizzata <code id="nomefile">–</code> e, se hai misurato, l'immagine con i tracciati.</div>
+      <p style="margin-top:6px"><button id="salva" disabled>Salva copia e tracciati</button></p>
+    </section>
+  </aside>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------- 1. Lettura del DICOM ----------
+   Un DICOM è una lista di "elementi": etichetta (gruppo, numero), tipo, lunghezza, valore.
+   Qui li leggo tutti in un oggetto { '00280010': byte, ... }; le sequenze diventano liste. */
+const VR_LUNGHI = ['OB', 'OW', 'OF', 'OD', 'OL', 'SQ', 'UT', 'UN', 'UC', 'UR', 'OV', 'SV', 'UV'];
+const INDEFINITA = 0xFFFFFFFF;
+const chiave = (g, e) => (g.toString(16).padStart(4, '0') + e.toString(16).padStart(4, '0')).toUpperCase();
+
+function leggiElementi(dv, pos, fine, implicito, soloGruppo) {
+  const el = {};
+  while (pos + 8 <= fine) {
+    const g = dv.getUint16(pos, true), e = dv.getUint16(pos + 2, true);
+    if (soloGruppo !== undefined && g !== soloGruppo) break;
+    pos += 4;
+    if (g === 0xFFFE && e === 0xE00D) { pos += 4; break; }              // fine di un item
+    let vr = '', n;
+    if (implicito) { n = dv.getUint32(pos, true); pos += 4; }
+    else {
+      vr = String.fromCharCode(dv.getUint8(pos), dv.getUint8(pos + 1));
+      if (VR_LUNGHI.includes(vr)) { n = dv.getUint32(pos + 4, true); pos += 8; }
+      else { n = dv.getUint16(pos + 2, true); pos += 4; }
+    }
+    const tag = chiave(g, e);
+    if (vr === 'SQ' || n === INDEFINITA || tag === '00186011') {        // sequenza di item
+      const item = [], stop = n === INDEFINITA ? fine : pos + n;
+      while (pos + 8 <= stop) {
+        const tipo = dv.getUint16(pos + 2, true), lung = dv.getUint32(pos + 4, true);
+        pos += 8;
+        if (tipo === 0xE0DD) break;                                     // fine sequenza
+        const letto = leggiElementi(dv, pos, lung === INDEFINITA ? stop : pos + lung, implicito);
+        item.push(letto.el);
+        pos = lung === INDEFINITA ? letto.pos : pos + lung;
+      }
+      el[tag] = item;
+    } else {
+      el[tag] = new Uint8Array(dv.buffer, pos, n);
+      pos += n;
+    }
+  }
+  return { el, pos };
+}
+
+const testo = (d, t) => d[t] ? new TextDecoder('latin1').decode(d[t]).replace(/\0/g, '').trim() : '';
+const vista = (d, t) => new DataView(d[t].buffer, d[t].byteOffset, d[t].byteLength);
+const us = (d, t) => d[t] ? vista(d, t).getUint16(0, true) : undefined;
+const ul = (d, t) => d[t] ? vista(d, t).getUint32(0, true) : undefined;
+const fd = (d, t) => d[t] ? vista(d, t).getFloat64(0, true) : undefined;
+
+/* ---------- 2. Immagine e calibrazione ----------
+   Prendo SOLO il riquadro ecografico (così le fasce con le scritte restano fuori) e la
+   dimensione reale di un pixel, scritta dall'ecografo nel file. */
+function preparaImmagine(buffer) {
+  const dv = new DataView(buffer);
+  if (buffer.byteLength < 132 || String.fromCharCode(...new Uint8Array(buffer, 128, 4)) !== 'DICM')
+    throw new Error('Il file non è un DICOM.');
+
+  const meta = leggiElementi(dv, 132, buffer.byteLength, false, 0x0002);
+  const sintassi = testo(meta.el, '00020010');
+  if (sintassi !== '1.2.840.10008.1.2.1' && sintassi !== '1.2.840.10008.1.2')
+    throw new Error('DICOM compresso: esportalo non compresso dall\'ecografo.');
+  const d = leggiElementi(dv, meta.pos, buffer.byteLength, sintassi === '1.2.840.10008.1.2').el;
+
+  const righe = us(d, '00280010'), colonne = us(d, '00280011'), canali = us(d, '00280002');
+  const pixel = d['7FE00010'];
+  const colore = canali === 3 && testo(d, '00280004') === 'RGB' && !us(d, '00280006');
+  if (!pixel || us(d, '00280100') !== 8 || !(canali === 1 || colore))
+    throw new Error('Formato dei pixel non gestito (servono 8 bit, scala di grigi o RGB).');
+
+  // Regione 2D con entrambi gli assi in centimetri
+  const regioni = (d['00186011'] || []).filter(r => us(r, '00186012') === 1 && us(r, '00186024') === 3 && us(r, '00186026') === 3);
+  if (!regioni.length) throw new Error('Nel file manca la calibrazione del riquadro ecografico: non si può misurare.');
+  const r = regioni[0];
+  const sx = Math.abs(fd(r, '0018602C')) * 10, sy = Math.abs(fd(r, '0018602E')) * 10;   // mm per pixel
+  if (!(sx > 0 && sy > 0)) throw new Error('Calibrazione non valida (dimensione del pixel nulla).');
+
+  const x0 = ul(r, '00186018'), y0 = ul(r, '0018601A');
+  const w = Math.min(ul(r, '0018601C'), colonne - 1) - x0 + 1;
+  const h = Math.min(ul(r, '0018601E'), righe - 1) - y0 + 1;
+  if (!(w > 0 && h > 0) || pixel.length < righe * colonne * canali) throw new Error('File incompleto o danneggiato.');
+
+  const grigio = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = ((y0 + y) * colonne + x0 + x) * canali;
+      grigio[y * w + x] = canali === 1 ? pixel[i] : Math.round(0.299 * pixel[i] + 0.587 * pixel[i + 1] + 0.114 * pixel[i + 2]);
+    }
+
+  const avvisi = [];
+  if (regioni.length > 1) avvisi.push('Il file ha più riquadri ecografici: uso il primo.');
+  if (Number(testo(d, '00280008')) > 1) avvisi.push('Il file è un filmato: mostro il primo fotogramma.');
+  if (testo(d, '00282110') === '01') avvisi.push('Immagine salvata con compressione con perdita.');
+  const spaziatura = testo(d, '00280030').split('\\').map(Number);    // controllo incrociato, in mm
+  if (spaziatura.length === 2 && (Math.abs(spaziatura[0] / sy - 1) > 0.01 || Math.abs(spaziatura[1] / sx - 1) > 0.01))
+    avvisi.push('Le due calibrazioni scritte nel file non coincidono: controlla con il righello.');
+
+  return { grigio, w, h, sx, sy, avvisi,
+           produttore: testo(d, '00080070'), modello: testo(d, '00081090'), sonda: testo(d, '00185010'),
+           commento: testo(d, '00204000'),                            // presente nelle copie di questo strumento
+           // Serve solo a capire se il file è dello stesso paziente e giorno del precedente.
+           // Resta in memoria: non viene mostrata, salvata né copiata.
+           impronta: ['00100020', '00100010', '00080020'].map(t => testo(d, t)).join('|') };
+}
+
+/* ---------- 3. Copia pseudonimizzata ----------
+   Non cancello i campi dal file originale: ne scrivo uno NUOVO con i soli dati tecnici,
+   il codice di studio e il riquadro ecografico. Tutto il resto non viene copiato. */
+function valoreInByte(vr, v) {
+  if (v instanceof Uint8Array) return v;
+  if (vr === 'US' || vr === 'UL' || vr === 'FD') {
+    const out = new Uint8Array(vr === 'US' ? 2 : vr === 'UL' ? 4 : 8), dv = new DataView(out.buffer);
+    if (vr === 'US') dv.setUint16(0, v, true); else if (vr === 'UL') dv.setUint32(0, v, true); else dv.setFloat64(0, v, true);
+    return out;
+  }
+  let s = String(v);
+  if (s.length % 2) s += vr === 'UI' ? '\0' : ' ';
+  return Uint8Array.from(s, c => c.charCodeAt(0) & 255);
+}
+
+function unisci(pezzi) {
+  const out = new Uint8Array(pezzi.reduce((n, p) => n + p.length, 0));
+  let pos = 0;
+  for (const p of pezzi) { out.set(p, pos); pos += p.length; }
+  return out;
+}
+
+function elemento(tag, vr, v) {
+  const val = valoreInByte(vr, v), lungo = VR_LUNGHI.includes(vr);
+  const testa = new Uint8Array(lungo ? 12 : 8), dv = new DataView(testa.buffer);
+  dv.setUint16(0, parseInt(tag.slice(0, 4), 16), true);
+  dv.setUint16(2, parseInt(tag.slice(4), 16), true);
+  testa[4] = vr.charCodeAt(0); testa[5] = vr.charCodeAt(1);
+  if (lungo) dv.setUint32(8, val.length, true); else dv.setUint16(6, val.length, true);
+  return unisci([testa, val]);
+}
+
+const nuovoUID = () => '2.25.' + BigInt('0x' + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')).toString();
+
+function scriviDicom(img, campi) {
+  const classe = '1.2.840.10008.5.1.4.1.1.6.1';                       // "immagine ecografica"
+  const istanza = nuovoUID();
+
+  const regione = unisci([
+    elemento('00186012', 'US', 1), elemento('00186014', 'US', 1), elemento('00186016', 'UL', 0),
+    elemento('00186018', 'UL', 0), elemento('0018601A', 'UL', 0),
+    elemento('0018601C', 'UL', img.w - 1), elemento('0018601E', 'UL', img.h - 1),
+    elemento('00186024', 'US', 3), elemento('00186026', 'US', 3),
+    elemento('0018602C', 'FD', img.sx / 10), elemento('0018602E', 'FD', img.sy / 10)]);
+  const testaItem = new Uint8Array([0xFE, 0xFF, 0x00, 0xE0, 0, 0, 0, 0]);
+  new DataView(testaItem.buffer).setUint32(4, regione.length, true);
+
+  const pixel = new Uint8Array(img.w * img.h + (img.w * img.h) % 2);  // lunghezza pari
+  pixel.set(img.grigio);
+
+  const dati = unisci([
+    elemento('00080008', 'CS', 'DERIVED\\SECONDARY'),
+    elemento('00080016', 'UI', classe), elemento('00080018', 'UI', istanza),
+    elemento('00080020', 'DA', ''), elemento('00080030', 'TM', ''), elemento('00080050', 'SH', ''),
+    elemento('00080060', 'CS', 'US'), elemento('00080070', 'LO', img.produttore),
+    elemento('00080090', 'PN', ''), elemento('00081090', 'LO', img.modello),
+    elemento('00100010', 'PN', campi.codice), elemento('00100020', 'LO', campi.codice),
+    elemento('00100030', 'DA', ''), elemento('00100040', 'CS', ''),
+    elemento('00120062', 'CS', 'YES'), elemento('00120063', 'LO', 'Solo dati tecnici e riquadro ecografico'),
+    elemento('00185010', 'LO', img.sonda),
+    elemento('00186011', 'SQ', unisci([testaItem, regione])),
+    elemento('0020000D', 'UI', nuovoUID()), elemento('0020000E', 'UI', nuovoUID()),
+    elemento('00200010', 'SH', ''), elemento('00200011', 'IS', '1'), elemento('00200013', 'IS', campi.numero),
+    elemento('00204000', 'LT', [campi.codice, campi.giorno, campi.muscolo, campi.lato, campi.numero].join(' ')),
+    elemento('00280002', 'US', 1), elemento('00280004', 'CS', 'MONOCHROME2'),
+    elemento('00280010', 'US', img.h), elemento('00280011', 'US', img.w),
+    elemento('00280030', 'DS', img.sy.toFixed(10) + '\\' + img.sx.toFixed(10)),
+    elemento('00280100', 'US', 8), elemento('00280101', 'US', 8), elemento('00280102', 'US', 7),
+    elemento('00280103', 'US', 0), elemento('00280301', 'CS', 'NO'),
+    elemento('7FE00010', 'OW', pixel)]);
+
+  const meta = unisci([
+    elemento('00020001', 'OB', new Uint8Array([0, 1])),
+    elemento('00020002', 'UI', classe), elemento('00020003', 'UI', istanza),
+    elemento('00020010', 'UI', '1.2.840.10008.1.2.1'),
+    elemento('00020012', 'UI', '2.25.184467440737095516150001')]);
+
+  const preambolo = new Uint8Array(132);
+  preambolo.set([68, 73, 67, 77], 128);                                // "DICM"
+  return unisci([preambolo, elemento('00020000', 'UL', meta.length), meta, dati]);
+}
+
+/* ---------- 4. Geometria e controlli ----------
+   I punti sono in pixel; si passa in millimetri moltiplicando per la dimensione del pixel. */
+const STRUMENTI = [
+  ['area', '1 · Area RF', '#FFD166', ['Clic lungo il bordo interno della fascia, tutto intorno: la linea chiara resta fuori.',
+    'Punti più fitti dove il bordo curva. Chiudi sul primo punto o con Invio.',
+    'Se un margine laterale non si vede, non indovinarlo: NE con motivo.'], 'T'],
+  ['rf', '2 · Spessore RF', '#FF8A1F', ['Al centro del muscolo, perpendicolare alla cute.',
+    'Primo clic: appena sotto la fascia superficiale.',
+    'Secondo clic: appena sopra la fascia tra retto femorale e vasto intermedio.'], 'T'],
+  ['vi', '3 · Spessore VI', '#5CC8FF', ['Sulla stessa verticale del retto femorale.',
+    'Primo clic: appena sotto la fascia tra i due muscoli.',
+    'Secondo clic: sulla superficie del femore, dove inizia la linea chiara.'], 'T'],
+  ['linea', '4 · Linea unica', '#6EE07A', ['Primo clic: appena sotto la fascia superficiale, al centro del retto femorale.',
+    'Secondo clic: il punto del femore più vicino (la linea può essere inclinata).',
+    'Comprende anche la fascia tra i due muscoli: non è il QMLT dello studio (RF + VI) e non va nella scheda.'], 'T'],
+  ['arch', '5 · Pennazione', '#C9A0FF', ['Clic 1 e 2: lungo l\'aponeurosi profonda (la linea chiara sotto il vasto laterale).',
+    'Clic 3 e 4: un fascicolo, da dove parte sull\'aponeurosi profonda a dove esce dall\'immagine o smette di vedersi. Ora c\'è il PA.',
+    'Clic 5 e 6: lungo l\'aponeurosi superficiale. Ora c\'è la lunghezza del fascicolo.'], 'L'],
+  ['righello', 'R · Righello', '#FFFFFF', ['Due clic. Il terzo ricomincia.',
+    'Controllo della scala: da 0 a 5 cm sulla scala a destra deve dare 50 mm.'], 'TL']];
+const sezione = () => $('tipo').value;                                     // T trasversale, L longitudinale
+const usato = t => STRUMENTI.find(s => s[0] === t)[4].includes(sezione()); // lo strumento vale per questa sezione?
+
+let img = null, fondo = null, mis = {}, chiusa = false, attivo = 'area', mouse = null, trascinato = null, scala = 1, impronta = null;
+let daRegistrare = false;                 // ci sono misure non ancora messe in tabella
+
+function azzeraMisure() { mis = { area: [], rf: [], vi: [], linea: [], arch: [], righello: [] }; chiusa = false; attivo = sezione() === 'L' ? 'arch' : 'area'; }
+const completa = t => t === 'area' ? chiusa : mis[t].length === (t === 'arch' ? 6 : 2);
+const distanza = (a, b) => Math.hypot((b.x - a.x) * img.sx, (b.y - a.y) * img.sy);          // mm
+const lati = p => p.map((a, i) => [a, p[(i + 1) % p.length]]);                              // lati del poligono
+const arrot = (v, d) => v === null ? null : Math.round(v * 10 ** d) / 10 ** d;
+const fmt = (v, d = 1) => v === null || v === undefined ? '–' : v.toFixed(d).replace('.', ',');
+
+const areaCm2 = p => Math.abs(lati(p).reduce((s, [a, b]) => s + a.x * b.y - b.x * a.y, 0)) / 2 * img.sx * img.sy / 100;
+
+function centroX(p) {                     // baricentro del contorno (solo la posizione orizzontale)
+  let area = 0, somma = 0;
+  for (const [a, b] of lati(p)) { const c = a.x * b.y - b.x * a.y; area += c; somma += (a.x + b.x) * c; }
+  return area ? somma / (3 * area) : p.reduce((s, q) => s + q.x, 0) / p.length;
+}
+
+function siIncrocia(p) {                  // due lati non vicini che si tagliano: area sbagliata
+  const verso = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const l = lati(p);
+  return l.some(([a, b], i) => l.some(([c, d], j) => j > i + 1 && !(i === 0 && j === l.length - 1) &&
+    verso(a, b, c) * verso(a, b, d) < 0 && verso(c, d, a) * verso(c, d, b) < 0));
+}
+
+function cordaVerticale(p, x) {           // altezza del contorno (mm) lungo la verticale x
+  const ys = lati(p).filter(([a, b]) => (a.x <= x && b.x > x) || (b.x <= x && a.x > x))
+                    .map(([a, b]) => a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x));
+  return ys.length < 2 ? null : (Math.max(...ys) - Math.min(...ys)) * img.sy;
+}
+
+function centro() {                       // dove cade la verticale dei calibri
+  if (chiusa) return centroX(mis.area);
+  const primo = ['rf', 'vi', 'linea'].find(t => mis[t].length);
+  return primo ? mis[primo][0].x : null;
+}
+
+const lunghezza = t => mis[t].length === 2 ? distanza(...mis[t]) : null;
+
+// Architettura: punti 0-1 aponeurosi profonda, 2-3 fascicolo, 4-5 aponeurosi superficiale.
+const inMm = (a, b) => ({ x: (b.x - a.x) * img.sx, y: (b.y - a.y) * img.sy });
+const angoloTra = (u, v) => Math.atan2(Math.abs(u.x * v.y - u.y * v.x), Math.abs(u.x * v.x + u.y * v.y)) * 180 / Math.PI;   // 0-90 gradi
+const yRetta = (a, b, x) => a.y + (x - a.x) * (b.y - a.y) / (b.x - a.x);   // quota di una retta sulla verticale x
+
+function architettura() {
+  const p = mis.arch, r = { pa: null, fl: null };
+  if (p.length < 4) return r;
+  r.pa = angoloTra(inMm(p[0], p[1]), inMm(p[2], p[3]));
+  [r.basso, r.alto] = p[2].y > p[3].y ? [p[2], p[3]] : [p[3], p[2]];      // l'ordine dei due clic non conta
+  r.visibile = distanza(r.basso, r.alto);
+  if (p.length < 6 || p[4].x === p[5].x || r.pa < 1) return r;
+  r.ySup = yRetta(p[4], p[5], r.alto.x);                                 // aponeurosi superficiale sopra il punto di uscita
+  r.h = Math.max(0, (r.alto.y - r.ySup) * img.sy);
+  r.fuori = r.h / Math.sin(r.pa * Math.PI / 180);
+  r.fl = r.visibile + r.fuori;
+  return r;
+}
+
+function valori() {                       // lunghezze in mm, area in cm2, angolo in gradi
+  const v = { area: null, rf: null, vi: null, linea: null, pa: null, fl: null };
+  if (sezione() === 'L') { const a = architettura(); v.pa = arrot(a.pa, 1); v.fl = arrot(a.fl, 1); }
+  else {
+    v.area = chiusa ? arrot(areaCm2(mis.area), 2) : null;
+    for (const t of ['rf', 'vi', 'linea']) v[t] = arrot(lunghezza(t), 1);
+  }
+  return v;
+}
+
+function controlliFascicolo() {
+  const p = mis.arch, r = architettura(), a = [];
+  if (r.pa !== null && p[0].x !== p[1].x && Math.abs((r.basso.y - yRetta(p[0], p[1], r.basso.x)) * img.sy) > 1.5)
+    a.push('Il fascicolo non parte dall\'aponeurosi profonda: controlla i punti.');
+  if (r.ySup !== undefined) {
+    const diversa = angoloTra(inMm(p[0], p[1]), inMm(p[4], p[5]));
+    if (diversa > 5) a.push(`Le due aponeurosi non sono parallele (${fmt(diversa)}°): la lunghezza del fascicolo è poco affidabile.`);
+    if ((p[4].y + p[5].y) >= (p[0].y + p[1].y)) a.push('L\'aponeurosi superficiale deve stare sopra quella profonda.');
+    if (r.fuori > r.visibile) a.push('Più di metà del fascicolo è fuori immagine e viene calcolata: stima incerta.');
+  }
+  return a;
+}
+
+function controlli(v) {
+  if (sezione() === 'L') return controlliFascicolo();
+  const a = [], incrocio = chiusa && siIncrocia(mis.area);
+  if (incrocio) a.push('Il contorno si incrocia: l\'area non è valida.');
+  if (!incrocio && v.area !== null && (v.area < 0.5 || v.area > 30)) a.push('Area fuori dall\'intervallo della scheda (0,5-30 cm²).');
+  if ([v.rf, v.vi].some(s => s !== null && (s < 1 || s > 50))) a.push('Spessore fuori dall\'intervallo della scheda (1-50 mm).');
+  if (completa('rf') && completa('vi') && (Math.max(...mis.rf.map(p => p.y)) - Math.min(...mis.vi.map(p => p.y))) * img.sy > 0.5)
+    a.push('Il vasto intermedio comincia sopra la fine del retto femorale: controlla i punti.');
+  if (chiusa && !incrocio && v.rf !== null) {
+    const corda = cordaVerticale(mis.area, (mis.rf[0].x + mis.rf[1].x) / 2);
+    if (corda !== null && Math.abs(corda - v.rf) > 2) a.push(`Lo spessore del RF non corrisponde al contorno in quel punto (il contorno è alto ${fmt(corda)} mm).`);
+  }
+  if (completa('vi') && completa('linea')) {
+    const piede = t => Math.max(...mis[t].map(q => q.y)), scarto = Math.abs(piede('vi') - piede('linea')) * img.sy;
+    if (scarto > 2) a.push(`Vasto intermedio e linea unica finiscono a ${fmt(scarto)} mm di distanza: entrambi devono arrivare al femore.`);
+  }
+  if (v.linea !== null && v.rf !== null && v.vi !== null && v.linea < v.rf + v.vi - 2)
+    a.push('La linea unica è più corta di RF + VI: controlla i calibri.');
+  return a;
+}
+
+/* ---------- 5. Disegno e clic sull'immagine ---------- */
+const tela = $('tela'), ctx = tela.getContext('2d');
+
+function tracciati(c, k, schermo) {       // k = quanto vale un pixel dello schermo nell'immagine
+  const verticale = $('verticale').checked, cx = centro();
+  for (const [t, , colore] of STRUMENTI) {
+    let p = mis[t];
+    if (!p.length || !usato(t) || (!schermo && t === 'righello')) continue;
+    if (schermo && mouse && t === attivo && !completa(t) && trascinato === null)   // anteprima fino al mouse
+      p = p.concat([{ x: verticale && (t === 'rf' || t === 'vi') ? cx : mouse.x, y: mouse.y }]);
+    // la linea unica si sposta di lato (per non coprire i calibri) solo quando non la si sta misurando
+    const dx = t === 'linea' && !(schermo && attivo === 'linea') ? 8 * k : 0;
+    c.strokeStyle = c.fillStyle = colore; c.lineWidth = (schermo && t === attivo ? 2 : 1.3) * k;
+    if (t === 'arch') {
+      disegnaFascicolo(c, k, p);
+      if (schermo && t === attivo) for (const q of mis[t]) { c.beginPath(); c.arc(q.x, q.y, 3 * k, 0, 2 * Math.PI); c.stroke(); }
+      continue;
+    }
+    c.beginPath();
+    p.forEach((q, i) => i ? c.lineTo(q.x + dx, q.y) : c.moveTo(q.x + dx, q.y));
+    if (t === 'area' && chiusa) c.closePath();
+    else if (t !== 'area') for (const q of p) { c.moveTo(q.x + dx - 6 * k, q.y); c.lineTo(q.x + dx + 6 * k, q.y); }
+    c.stroke();
+    if (schermo && t === attivo) for (const q of mis[t]) { c.beginPath(); c.arc(q.x + dx, q.y, 3 * k, 0, 2 * Math.PI); c.stroke(); }
+    if (t === 'righello' && p.length === 2) {
+      c.font = `bold ${15 * k}px sans-serif`; c.fillText(fmt(distanza(...p)) + ' mm', p[1].x - 75 * k, p[1].y - 8 * k);
+    }
+  }
+}
+
+function disegnaFascicolo(c, k, p) {       // tre segmenti; poi la parte calcolata, h e l'angolo
+  c.beginPath();
+  for (let i = 1; i < p.length; i += 2) { c.moveTo(p[i - 1].x, p[i - 1].y); c.lineTo(p[i].x, p[i].y); }
+  c.stroke();
+  const r = architettura();
+  if (r.pa !== null) {
+    const [a, b] = [r.basso, r.alto], verso = Math.sign(b.x - a.x) || 1;
+    const d = mis.arch, pendenza = (d[1].y - d[0].y) / (d[1].x - d[0].x || 1);
+    const da = Math.atan2(verso * pendenza, verso), fino = Math.atan2(b.y - a.y, b.x - a.x);
+    c.beginPath(); c.arc(a.x, a.y, 45 * k, da, fino, Math.sin(fino - da) < 0); c.stroke();
+    c.font = `bold ${15 * k}px sans-serif`;
+    c.fillText(`PA ${fmt(r.pa)}°`, a.x + verso * 45 * k - (verso < 0 ? 40 * k : 25 * k), a.y + 20 * k);
+  }
+  if (r.ySup !== undefined && r.h > 0) {
+    const a = r.basso, b = r.alto, s = mis.arch.slice(4);
+    // dove il prolungamento del fascicolo incontra l'aponeurosi superficiale
+    const pf = (b.y - a.y) / (b.x - a.x || 1e-9), ps = (s[1].y - s[0].y) / (s[1].x - s[0].x);
+    const x = (yRetta(s[0], s[1], a.x) - a.y) / (pf - ps) + a.x;
+    c.save(); c.setLineDash([7 * k, 5 * k]); c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(x, a.y + pf * (x - a.x)); c.stroke(); c.restore();
+    c.save(); c.strokeStyle = c.fillStyle = '#FF8A1F'; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x, r.ySup); c.stroke();
+    c.font = `bold ${15 * k}px sans-serif`; c.fillText('h', b.x + 6 * k, (b.y + r.ySup) / 2 + 5 * k); c.restore();
+  }
+}
+
+function disegna() {
+  if (!img) return;
+  ctx.drawImage(fondo, 0, 0);
+  const k = 1 / scala, cx = centro();
+
+  if ($('verticale').checked && cx !== null && ['rf', 'vi', 'linea'].includes(attivo)) {     // guida al centro
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = k; ctx.setLineDash([5 * k, 5 * k]);
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, img.h); ctx.stroke(); ctx.restore();
+  }
+  tracciati(ctx, k, true);
+  if (mouse) {                               // lente d'ingrandimento (3x) nell'angolo opposto al mouse
+    const lato = 210 * k, sorgente = lato / 3, x = mouse.x < img.w / 2 ? img.w - lato - 6 * k : 6 * k, y = 6 * k;
+    ctx.fillStyle = '#000'; ctx.fillRect(x, y, lato, lato);
+    ctx.drawImage(fondo, mouse.x - sorgente / 2, mouse.y - sorgente / 2, sorgente, sorgente, x, y, lato, lato);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = k; ctx.strokeRect(x, y, lato, lato);
+    const mx = x + lato / 2, my = y + lato / 2;
+    ctx.beginPath();
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(mx + ax * 5 * k, my + ay * 5 * k); ctx.lineTo(mx + ax * 18 * k, my + ay * 18 * k); }
+    ctx.stroke();
+  }
+}
+
+function aggiorna() {
+  disegna();
+  const v = valori(), ri = lunghezza('righello');
+  const testi = { area: fmt(v.area, 2) + ' cm²', rf: fmt(v.rf) + ' mm', vi: fmt(v.vi) + ' mm', righello: fmt(ri) + ' mm',
+                  linea: fmt(v.linea) + ' mm' + (v.linea !== null ? ` · ${fmt(v.linea / 10, 2)} cm` : ''),
+                  arch: `PA ${fmt(v.pa)}° · FL ${fmt(v.fl === null ? null : v.fl / 10, 2)} cm` };
+  for (const [t] of STRUMENTI) {
+    $('val-' + t).textContent = testi[t]; $('usa-' + t).classList.toggle('attivo', t === attivo);
+    $('usa-' + t).parentNode.hidden = !usato(t);
+  }
+  const lungo = sezione() === 'L';
+  $('riga-verticale').hidden = lungo; $('guida-T').hidden = lungo; $('guida-L').hidden = !lungo;
+  const somma = v.rf !== null && v.vi !== null ? arrot(v.rf + v.vi, 1) : null;
+  const a = lungo && img ? architettura() : {};
+  $('somma').textContent = !lungo
+    ? `QMLT (RF + VI): ${fmt(somma)} mm` + (somma !== null && v.linea !== null ? ` · fascia tra i due: ${fmt(v.linea - somma)} mm` : '')
+    : a.fuori !== undefined ? `Tratto visibile ${fmt(a.visibile / 10, 2)} cm · calcolato ${fmt(a.fuori / 10, 2)} cm (${Math.round(100 * a.fuori / a.fl)}%)` : '';
+  $('controlli').replaceChildren(...(img ? controlli(v) : []).map(a => Object.assign(document.createElement('div'), { className: 'avviso', textContent: a })));
+  const voci = STRUMENTI.find(s => s[0] === attivo)[3].map(x => Object.assign(document.createElement('li'), { textContent: x }));
+  const elenco = document.createElement('ul');
+  if (attivo === 'arch' && mis.arch.length < 6) voci[Math.floor(mis.arch.length / 2)].style.fontWeight = 700;
+  elenco.append(...voci);
+  $('aiuto').replaceChildren(elenco);
+  const { nome } = nomeFile();
+  $('nomefile').textContent = nome || '(compila codice, giorno e lato)';
+  $('salva').disabled = !(img && nome && $('controllato').checked);
+  $('aggiungi').disabled = !img;
+}
+
+function posizione(ev) {                  // dal punto sullo schermo al pixel dell'immagine
+  const r = tela.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * img.w / r.width, y: (ev.clientY - r.top) * img.h / r.height };
+}
+const vicino = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) * scala < 8;                    // 8 pixel dello schermo
+
+function avanti() {                       // finita una misura passo alla successiva
+  const dopo = { area: 'rf', rf: 'vi', vi: 'linea' }[attivo];
+  if (dopo && !completa(dopo)) attivo = dopo;
+}
+function chiudi() { if (attivo === 'area' && !chiusa && mis.area.length >= 3) { chiusa = true; avanti(); aggiorna(); } }
+
+function aggiungiPunto(p) {
+  const punti = mis[attivo];
+  if (attivo !== 'righello') daRegistrare = true;
+  if (attivo === 'area') { if (!chiusa) punti.push(p); }
+  else if (attivo === 'righello') { if (punti.length === 2) punti.length = 0; punti.push(p); }
+  else if (attivo === 'arch') { if (punti.length < 6) punti.push(p); }
+  else if (punti.length < 2) {
+    if ($('verticale').checked && (attivo !== 'linea' || !punti.length)) p.x = centro() ?? p.x;
+    punti.push(p);
+    if (punti.length === 2) avanti();
+  }
+}
+
+function premuto(ev) {
+  if (!img || ev.button !== 0 || ev.detail > 1) return;                  // il 2° clic di un doppio clic non conta
+  const p = posizione(ev);
+  if (attivo === 'area' && !chiusa && mis.area.length >= 3 && vicino(p, mis.area[0])) return chiudi();
+  // si trascinano solo i punti della misura scelta, così un clic non sposta le altre
+  // con la pennazione incompleta un clic aggiunge sempre: il fascicolo parte proprio sull'aponeurosi
+  const i = attivo === 'arch' && !completa(attivo) ? -1 : mis[attivo].findIndex(q => vicino(p, q));
+  if (i >= 0) trascinato = i; else aggiungiPunto(p);
+  aggiorna();
+}
+
+function mosso(ev) {
+  if (!img) return;
+  mouse = posizione(ev);
+  if (trascinato !== null) {
+    const q = mis[attivo][trascinato];
+    if (attivo !== 'righello') daRegistrare = true;
+    q.y = mouse.y;
+    const fisso = $('verticale').checked && (attivo === 'rf' || attivo === 'vi' || (attivo === 'linea' && trascinato === 0));
+    if (!fisso) q.x = mouse.x;
+  }
+  aggiorna();
+}
+
+function cancella() { if (attivo === 'area') chiusa = false; mis[attivo].length = 0; aggiorna(); }
+
+function tasto(ev) {
+  if (!img || ev.metaKey || ev.ctrlKey || ['INPUT', 'SELECT'].includes(ev.target.tagName)) return;
+  const scelta = { 1: 'area', 2: 'rf', 3: 'vi', 4: 'linea', 5: 'arch', r: 'righello' }[ev.key.toLowerCase()];
+  if (scelta) { if (usato(scelta)) attivo = scelta; }
+  else if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON') chiudi();
+  else if (ev.key === 'Backspace') { if (attivo === 'area' && chiusa) chiusa = false; else mis[attivo].pop(); ev.preventDefault(); }
+  else if (ev.key === 'Delete' || ev.key === 'Escape') cancella();
+  else return;
+  aggiorna();
+}
+
+/* ---------- 6. Tabella delle misure ----------
+   Una riga per immagine; le medie si calcolano sui valori arrotondati, come fa la scheda. */
+const CHIAVE = 'nutrineuro.eco.v1';             // la stessa chiave è letta dall'app (scheda Muscolo)
+let tabella = JSON.parse(localStorage.getItem(CHIAVE) || '[]');
+tabella.forEach(r => { r.muscolo ??= 'RF'; r.pa ??= null; r.fl ??= null; });   // righe salvate con le versioni precedenti
+
+function identita() {
+  return { codice: $('codice').value.trim().toUpperCase(), giorno: $('giorno').value, lato: $('lato').value, muscolo: sezione() === 'L' ? 'VL' : 'RF',
+           numero: Number($('numero').value), operatore: $('operatore').value.trim().toUpperCase() };
+}
+const stessoGruppo = (a, b) => ['codice', 'giorno', 'lato', 'muscolo', 'operatore'].every(k => a[k] === b[k]);
+
+function improntaPixel(grigio) {          // per accorgersi se la stessa immagine è usata due volte
+  let h = 2166136261;
+  for (const b of grigio) h = Math.imul(h ^ b, 16777619);
+  return (h >>> 0).toString(16);
+}
+
+function messaggio(classe, frase) {
+  const div = document.createElement('div');
+  div.className = classe; div.textContent = frase;
+  $('messaggi').appendChild(div);
+  document.querySelector('aside').scrollTop = 0;
+}
+
+function aggiungiTabella() {
+  $('messaggi').textContent = '';
+  const id = identita(), v = valori(), nota = $('nota').value.trim();
+  if (id.codice && !/^[A-Z0-9_-]{2,30}$/.test(id.codice)) return messaggio('errore', `Il codice «${id.codice}» non va bene: usa lettere, numeri, trattino o sottotrattino (da 2 a 30 caratteri), come nell'app.`);
+  const mancano = [!id.codice && 'codice del paziente', !id.giorno && 'giorno', !id.lato && 'lato', !id.operatore && 'operatore'].filter(Boolean);
+  if (mancano.length) return messaggio('errore', 'Per aggiungere manca: ' + mancano.join(', ') + '.');
+  if (chiusa && siIncrocia(mis.area)) return messaggio('errore', 'Il contorno si incrocia: rifai l\'area.');
+  const richieste = sezione() === 'L' ? [['pa', 'angolo di pennazione'], ['fl', 'lunghezza del fascicolo']] : [['area', 'area'], ['rf', 'spessore RF'], ['vi', 'spessore VI']];
+  const vuote = richieste.filter(([k]) => v[k] === null).map(x => x[1]);
+  if (vuote.length && !nota) return messaggio('errore', `Manca: ${vuote.join(', ')}. Misura, oppure scrivi nelle note il motivo (NE).`);
+
+  const stessaCasella = r => stessoGruppo(r, id) && r.numero === id.numero;
+  const doppione = tabella.find(r => r.hash === img.hash && r.operatore === id.operatore && !stessaCasella(r));
+  const domande = [
+    controlli(v).length && 'Ci sono avvisi sulle misure.',
+    tabella.some(stessaCasella) && 'Questa casella è già compilata: verrà sostituita.',
+    doppione && `Questa stessa immagine è già in tabella come ${doppione.codice} ${doppione.giorno} ${doppione.muscolo} ${doppione.lato} n. ${doppione.numero}.`].filter(Boolean);
+  if (domande.length && !confirm(domande.join('\n') + '\n\nAggiungere lo stesso?')) return;
+
+  tabella = tabella.filter(r => !stessaCasella(r));
+  tabella.push({ ...id, ...v, nota, hash: img.hash, mm_pixel: img.sx, quando: new Date().toISOString(),
+                 punti: id.muscolo === 'VL' ? { arch: mis.arch } : { area: mis.area, rf: mis.rf, vi: mis.vi, linea: mis.linea } });
+  salvaTabella();
+  daRegistrare = false;
+  messaggio('ok', `Aggiunta: ${id.codice} ${id.giorno} ${id.muscolo} ${id.lato} immagine ${id.numero}.`);
+}
+
+function salvaTabella() { localStorage.setItem(CHIAVE, JSON.stringify(tabella)); mostraTabella(); }
+
+const media = (righe, k, d) => { const v = righe.map(r => r[k]).filter(x => x !== null); return v.length ? arrot(v.reduce((s, x) => s + x, 0) / v.length, d) : null; };
+
+function mostraTabella() {
+  const gruppi = [];
+  for (const r of [...tabella].sort((a, b) => (a.codice + a.giorno + a.muscolo + a.lato + a.operatore).localeCompare(b.codice + b.giorno + b.muscolo + b.lato + b.operatore) || a.numero - b.numero)) {
+    const g = gruppi.find(g => stessoGruppo(g[0], r));
+    if (g) g.push(r); else gruppi.push([r]);
+  }
+  const cella = (tipo, contenuto) => Object.assign(document.createElement(tipo), { textContent: contenuto });
+  $('tabella').replaceChildren(...gruppi.map(g => {
+    const t = document.createElement('table');
+    t.appendChild(cella('caption', `${g[0].codice} · ${g[0].giorno} · ${g[0].muscolo} · ${g[0].lato} · ${g[0].operatore}`));
+    const riga = (celle, tipo = 'td') => { const tr = t.insertRow(); tr.append(...celle.map(c => cella(tipo, c))); return tr; };
+    const vl = g[0].muscolo === 'VL', inCm = v => v === null ? null : v / 10;
+    riga(vl ? ['n.', 'PA °', 'FL cm', ''] : ['n.', 'Area cm²', 'RF', 'VI', 'RF+VI', 'Unica', ''], 'th');
+    for (const r of g) {
+      const tr = riga(vl ? [r.numero, fmt(r.pa), fmt(inCm(r.fl), 2), '']
+                         : [r.numero, fmt(r.area, 2), fmt(r.rf), fmt(r.vi), fmt(r.rf !== null && r.vi !== null ? r.rf + r.vi : null), fmt(r.linea), '']);
+      tr.title = r.nota;
+      const x = cella('button', '×');
+      x.onclick = () => { if (confirm(`Togliere l'immagine ${r.numero} di ${r.codice} ${r.giorno} ${r.muscolo} ${r.lato}?`)) { tabella.splice(tabella.indexOf(r), 1); salvaTabella(); } };
+      tr.lastChild.appendChild(x);
+    }
+    const rf = media(g, 'rf', 6), vi = media(g, 'vi', 6);    // QMLT = media RF + media VI, arrotondato alla fine
+    riga(vl ? [`media (${g.length})`, fmt(media(g, 'pa', 1)), fmt(inCm(media(g, 'fl', 1)), 2), '']
+            : [`media (${g.length})`, fmt(media(g, 'area', 2), 2), fmt(media(g, 'rf', 1)), fmt(media(g, 'vi', 1)),
+               fmt(rf !== null && vi !== null ? arrot(rf + vi, 1) : null), fmt(media(g, 'linea', 1)), '']).className = 'media';
+    return t;
+  }));
+  if (!gruppi.length) $('tabella').textContent = 'Ancora nessuna misura.';
+}
+
+/* ---------- 7. Apertura dei file e salvataggio della copia ---------- */
+function carica(buffer) {
+  img = null; mouse = null; trascinato = null; daRegistrare = false; $('tipo').value = 'T'; azzeraMisure();
+  $('messaggi').textContent = ''; $('lato').value = ''; $('numero').value = '1'; $('controllato').checked = false; $('nota').value = '';
+  try { img = preparaImmagine(buffer); }
+  catch (e) {
+    messaggio('errore', e.message);
+    tela.style.display = 'none'; $('vuoto').style.display = ''; $('info').textContent = 'Nessun file aperto';
+    aggiorna(); return;
+  }
+  img.avvisi.forEach(a => messaggio('avviso', a));
+  img.hash = improntaPixel(img.grigio);
+
+  // Codice e giorno restano solo se il file è dello stesso paziente e giorno del precedente
+  const copia = /^([A-Z0-9_-]{2,30}) (G\d+) (RF|VL) (DX|SX) ([123])$/.exec(img.commento);
+  if (copia) {
+    ['codice', 'giorno', 'tipo', 'lato', 'numero'].forEach((id, i) => $(id).value = id === 'tipo' ? (copia[3] === 'VL' ? 'L' : 'T') : copia[i + 1]);
+    azzeraMisure();
+  }
+  else if (img.impronta !== impronta) {
+    if (impronta !== null && $('codice').value) messaggio('avviso', 'Paziente o data diversi dal file precedente: codice e giorno azzerati.');
+    $('codice').value = ''; $('giorno').value = '';
+  }
+  impronta = img.impronta;
+
+  fondo = Object.assign(document.createElement('canvas'), { width: img.w, height: img.h });
+  const punti = fondo.getContext('2d').createImageData(img.w, img.h);
+  for (let i = 0; i < img.grigio.length; i++) punti.data.set([img.grigio[i], img.grigio[i], img.grigio[i], 255], i * 4);
+  fondo.getContext('2d').putImageData(punti, 0, 0);
+  tela.width = img.w; tela.height = img.h;
+  tela.style.display = 'block'; $('vuoto').style.display = 'none';
+  $('info').textContent = `${img.produttore} ${img.modello} · sonda ${img.sonda.split('\\')[0] || 'non indicata'} · 1 pixel = ${fmt(img.sx, 4)} mm`;
+  adatta(); aggiorna();
+}
+
+function adatta() {                       // ingrandisce l'immagine quanto lo schermo permette
+  if (!img) return;
+  const a = $('area');
+  scala = Math.min(a.clientWidth / img.w, a.clientHeight / img.h);
+  tela.style.width = img.w * scala + 'px'; tela.style.height = img.h * scala + 'px';
+  disegna();
+}
+
+function nomeFile() {
+  const c = identita();
+  const completo = /^[A-Z0-9_-]{2,30}$/.test(c.codice) && c.giorno && c.lato;
+  return { campi: c, nome: completo ? `${c.codice}_${c.giorno}_${c.muscolo}_${c.lato}_${c.numero}.dcm` : null };
+}
+
+function scarica(indirizzo, nome) {
+  const a = document.createElement('a');
+  a.href = indirizzo; a.download = nome; a.click();
+}
+function scaricaDati(contenuto, tipo, nome) {
+  const url = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
+  scarica(url, nome);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const oggi = () => new Date().toLocaleDateString('sv');               // AAAA-MM-GG
+const SALVATI = 'nutrineuro.eco.salvati';                                     // nomi delle copie DICOM salvate
+const nomiSalvati = () => JSON.parse(localStorage.getItem(SALVATI) || '[]');
+
+function immagineConTracciati(c) {        // per il controllo di qualità: immagine, misure, scala
+  const tela2 = Object.assign(document.createElement('canvas'), { width: Math.max(img.w, 640), height: img.h + 56 });
+  const g = tela2.getContext('2d'), v = valori();
+  g.fillStyle = '#000'; g.fillRect(0, 0, tela2.width, tela2.height);
+  g.drawImage(fondo, 0, 0);
+  tracciati(g, 1, false);
+  g.fillStyle = '#fff'; g.font = '14px sans-serif';
+  g.fillRect(10, img.h - 14, 10 / img.sx, 3); g.fillText('10 mm', 10, img.h - 20);
+  g.fillText(`${c.codice} · ${c.giorno} · ${c.muscolo} · ${c.lato} · immagine ${c.numero}${c.operatore ? ' · operatore ' + c.operatore : ''} · misurata il ${oggi()}`, 10, img.h + 22);
+  g.fillText(c.muscolo === 'VL'
+    ? `Angolo di pennazione ${fmt(v.pa)}°    Lunghezza del fascicolo ${fmt(v.fl === null ? null : v.fl / 10, 2)} cm (in parte calcolata)`
+    : `Area RF ${fmt(v.area, 2)} cm²    RF ${fmt(v.rf)} mm    VI ${fmt(v.vi)} mm    Linea unica ${fmt(v.linea)} mm`, 10, img.h + 44);
+  return tela2.toDataURL('image/png');
+}
+
+function salva() {
+  const { campi, nome } = nomeFile();
+  scaricaDati(scriviDicom(img, campi), 'application/dicom', nome);
+  localStorage.setItem(SALVATI, JSON.stringify([...new Set([...nomiSalvati(), nome])]));
+  const fatti = [nome];
+  if (Object.values(valori()).some(x => x !== null)) {
+    const sigla = campi.operatore.replace(/[^A-Z0-9-]/g, '');
+    fatti.push(nome.replace('.dcm', `${sigla ? '_' + sigla : ''}_tracciati.png`));
+    scarica(immagineConTracciati(campi), fatti[1]);
+  }
+  messaggio('ok', `Nella cartella dei download: ${fatti.join(' e ')}.`);
+}
+
+/* ---------- 8. Esportazione ----------
+   Un file CSV con una riga per ogni immagine misurata, per l'analisi in R e come copia di sicurezza della tabella. */
+const TEMPI = {};                       // non serve più: resta per la colonna «tempo» dell'esportazione
+const csv = righe => righe.map(r => r.map(v => {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",;\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}).join(',')).join('\r\n') + '\r\n';
+
+const suggerimento = () => daRegistrare ? ' Le misure a schermo non ci sono ancora: premi «Aggiungi alla tabella».' : ' Per ogni immagine misurata premi «Aggiungi alla tabella».';
+
+function esportaImmagini() {
+  $('messaggi').textContent = '';
+  if (!tabella.length) return messaggio('errore', 'La tabella è vuota.' + suggerimento());
+  const righe = [['codice', 'giorno', 'tempo', 'lato', 'immagine', 'operatore', 'area_rf_cm2', 'rf_mm', 'vi_mm', 'qmlt_rf_vi_mm', 'linea_unica_mm', 'muscolo', 'pa_gradi', 'fl_mm', 'nota', 'mm_per_pixel', 'hash_pixel', 'misurata_il', 'punti']];
+  for (const r of tabella)
+    righe.push([r.codice, r.giorno, TEMPI[r.giorno], r.lato, r.numero, r.operatore, r.area, r.rf, r.vi,
+                r.rf !== null && r.vi !== null ? arrot(r.rf + r.vi, 1) : null, r.linea, r.muscolo, r.pa, r.fl, r.nota, r.mm_pixel, r.hash, r.quando, JSON.stringify(r.punti)]);
+  scaricaDati(csv(righe), 'text/csv', `eco_immagini_${oggi()}.csv`);
+  messaggio('ok', `File con tutte le immagini scaricato: ${tabella.length} righe.`);
+}
+
+/* ---------- 9. Collegamento di pulsanti e campi ---------- */
+for (const [t, nome, colore] of STRUMENTI) {
+  const riga = Object.assign(document.createElement('div'), { className: 'strumento' });
+  const b = Object.assign(document.createElement('button'), { id: 'usa-' + t, textContent: nome });
+  b.style.setProperty('--c', colore);
+  b.onclick = () => { attivo = t; b.blur(); aggiorna(); };
+  riga.append(b, Object.assign(document.createElement('span'), { id: 'val-' + t }));
+  $('strumenti').appendChild(riga);
+}
+const apriFile = f => {
+  if (!f || (daRegistrare && !confirm('Le misure di questa immagine non sono in tabella. Aprire comunque un altro file?'))) return;
+  f.arrayBuffer().then(carica);
+};
+$('apri').onclick = () => { $('apri').blur(); $('file').click(); };
+$('file').onchange = ev => { apriFile(ev.target.files[0]); ev.target.value = ''; };
+document.ondragover = ev => ev.preventDefault();
+document.ondrop = ev => { ev.preventDefault(); apriFile(ev.dataTransfer.files[0]); };
+tela.onmousedown = premuto;
+tela.onmousemove = mosso;
+tela.onmouseleave = () => { mouse = null; disegna(); };
+tela.ondblclick = chiudi;
+window.onmouseup = () => { trascinato = null; };
+window.onkeydown = tasto;
+window.onresize = adatta;
+['codice', 'giorno', 'numero', 'controllato', 'verticale'].forEach(id => $(id).oninput = aggiorna);
+$('codice').onchange = () => { $('codice').value = $('codice').value.trim().toUpperCase(); aggiorna(); };
+$('operatore').value = localStorage.getItem('nutrineuro.eco.operatore') || '';
+$('operatore').oninput = () => localStorage.setItem('nutrineuro.eco.operatore', $('operatore').value.trim());
+const proponiNumero = () => {             // primo numero d'immagine libero per lato e sezione
+  const id = identita();
+  $('numero').value = Math.min(tabella.filter(r => stessoGruppo(r, id)).length + 1, 3);
+  aggiorna();
+};
+$('lato').oninput = proponiNumero;
+$('tipo').oninput = () => { attivo = sezione() === 'L' ? 'arch' : 'area'; $('tipo').blur(); proponiNumero(); };
+$('cancella').onclick = () => { $('cancella').blur(); cancella(); };
+$('aggiungi').onclick = () => { $('aggiungi').blur(); aggiungiTabella(); };
+$('salva').onclick = salva;
+$('csv-immagini').onclick = esportaImmagini;
+azzeraMisure(); mostraTabella(); aggiorna();
+// Dall'app: ?codice=...&giorno=12&back=indirizzo precompilano il paziente, il giorno e il link di ritorno
+{ const q = new URLSearchParams(location.search), cod = (q.get('codice') || '').trim().toUpperCase(), g = parseInt(q.get('giorno'), 10);
+  if (/^[A-Z0-9_-]{2,30}$/.test(cod)) $('codice').value = cod;
+  if (g >= 1 && g <= 60) $('giorno').value = 'G' + g;
+  if (q.get('back') && /^[#.\/a-zA-Z0-9_?=&%-]+$/.test(q.get('back'))) $('torna').href = q.get('back');
+  aggiorna(); }
+</script>
+</body>
+</html>

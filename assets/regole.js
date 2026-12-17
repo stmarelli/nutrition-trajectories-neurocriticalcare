@@ -6,7 +6,7 @@
   const NT = window.NT;
   const LAB = { vanzanten26: 'van Zanten 2026', stoppe26: 'Stoppe, Lee, Arabi 2026', arabi26: 'Arabi 2026', wischmeyer23: 'Wischmeyer 2023', stoppe24: 'Stoppe 2024', schmidbauer26: 'Schmidbauer 2026',
     haines19: 'Haines 2019', gunst19: 'Gunst 2019', paulus25: 'Paulus 2025', haines24: 'Haines 2024 (RE-EFFORT)', overwater26: 'Overwater 2026', lauwers25: 'Lauwers 2025', doig15: 'Doig 2015',
-    dewaele22: 'De Waele e van Zanten 2022', protocollo: 'protocollo di reparto', cancello: 'protocollo interno', berger19: 'Berger 2019', zhu22: 'Zhu 2022', corso26ree: 'corso 2026 (fabbisogno)', corso26neuro: 'corso 2026 (neurocritico)',
+    dewaele22: 'De Waele e van Zanten 2022', protocollo: 'protocollo di reparto', cancello: 'protocollo interno', berger19: 'Berger 2019', zhu22: 'Zhu 2022', puthucheary13: 'Puthucheary 2013', corso26ree: 'corso 2026 (fabbisogno)', corso26neuro: 'corso 2026 (neurocritico)',
     espen23: 'ESPEN 2023', preiser21: 'Preiser 2021', reignier13: 'Reignier 2013 (NoMonitor)', montejo10: 'Montejo 2010 (REGANE)', whelan08: 'Whelan 2008', liu26: 'Liu 2026', lieberman26: 'Lieberman 2026', compher21: 'Compher 2021 (ASPEN)', openevidence: 'OpenEvidence' };
   const TIPO = { fonte: ['ok', 'Dalla letteratura'], adatt: ['info', 'Adattamento'], app: ['warn', 'Scelta dell\'app'], prot: ['prot', 'Protocollo di reparto'], oe: ['oe', 'OpenEvidence, non verificato'] };
   const R = (tipo, t, src) => ({ tipo, t, src: src || [] });
@@ -77,6 +77,15 @@
       R('fonte', 'Rimisurare il REE quando è stabile: cambia con la gravità, dopo sepsi, interventi, CRRT e cambi di sedazione.', ['schmidbauer26', 'corso26ree']),
       R('fonte', 'Fosforo, potassio e magnesio prima di risalire; dopo più di 5 giorni sotto il 50% del fabbisogno il rischio di rialimentazione è alto (criteri ASPEN, protocollo): tiamina, elettroliti e risalita lenta.', ['lauwers25', 'doig15', 'protocollo']),
       R('adatt', 'PCR e urea/creatinina come nuova linea di base; bilancio azotato 24–48 ore dopo il nuovo apporto.', ['paulus25', 'berger19']),
+    ] },
+    { id: 'muscolo', titolo: 'Muscolo durante la degenza', intro: 'Che cosa legge la pagina Muscolo (quadricipite, ecografia).', regole: [
+      R('fonte', 'Gli adulti critici perdono circa il 2% del muscolo al giorno nella prima settimana; l\'area del retto femorale cala del 12,5% al giorno 7 e del 17,7% al 10; la perdita è di circa il 18% in 10 giorni.', ['bode26', 'puthucheary13', 'overwater26']),
+      R('fonte', 'La perdita è più rapida nella malattia critica persistente (urea/creatinina in salita) e maggiore nei pazienti con più disfunzione d\'organo.', ['haines19', 'vanzanten26']),
+      R('fonte', 'Variazione tra due misure dello stesso operatore: sotto il 3% errore di misura; dal 3% possibile cambiamento reale; oltre il 12% dell\'area o il 15% dello spessore clinicamente rilevante. Euristica non validata come criterio diagnostico.', ['bode26']),
+      R('app', 'Classe di perdita attesa: alta con almeno 7 giorni in fase acuta (anche non consecutivi), oppure almeno 10 giorni di ricovero, oppure un rientro con almeno 5 giorni in acuta; media con almeno 3 giorni in acuta o 5 di ricovero; altrimenti bassa. La fase pesa a prescindere da quando avviene e i giorni di ricovero contano progressivamente.', []),
+      R('app', 'Una nuova misura è consigliata se sono passati 7 giorni dall\'ultima e la classe è media o alta, oltre alle finestre del protocollo (giorni 3–5 e 10–14).', []),
+      R('fonte', 'Al terzo distale della coscia non esiste una soglia validata di bassa massa muscolare per il QMLT: si legge la traiettoria. Edema e idratazione gonfiano spessore e area e possono nascondere la perdita; sopra il 5–6% di variabilità tra le immagini la misura è meno affidabile.', ['bode26']),
+      R('fonte', 'Nessuna misura ecografica è validata per determinare da sola la dose di proteine.', ['vanzanten26']),
     ] },
     { id: 'limiti', titolo: 'Limiti e cose non ancora nell\'app', intro: 'Per non dare l\'impressione di più certezza di quella che c\'è.', regole: [
       R('fonte', 'Nessuna soglia è validata per guidare da sola la dose di nutrienti; la personalizzazione per fase è plausibile ma da testare in studi randomizzati.', ['vanzanten26', 'stoppe24', 'arabi26']),

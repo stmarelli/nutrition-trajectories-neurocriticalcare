@@ -258,11 +258,14 @@
 
   /* ---------- Pagine in arrivo: per ora riusano i contenuti già presenti, nello stesso ordine ---------- */
   const misure = p => { const h = tabMisure(p), i = h.indexOf('<!--eco-->'), j = h.indexOf('<h2>Procedure'), k = h.indexOf('<!--procEco-->');
-    return { cal: h.slice(0, i), eco: h.slice(i + 10, j), procCal: h.slice(j, k), procEco: h.slice(k + 13) }; };
+    return { cal: h.slice(0, i), eco: h.slice(i + 10, j), procCal: h.slice(j, k), procEco: h.slice(k + '<!--procEco-->'.length) }; };
   const cg = h => `<div class="cgrid">${h}</div>`;
   NT.esami = p => tabTendenze(p) + cg(chartCards(p, ['Metabolismo azotato', 'Infiammazione e risposta', 'Elettroliti e rialimentazione', 'Glicemia e lipidi']));
-  NT.calorimetria = p => { const m = misure(p); return m.cal + cg(chartCards(p, ['Spesa energetica'])) + m.procCal; };
-  NT.muscolo = p => { const m = misure(p); return m.eco + '<h2>Procedure</h2>' + m.procEco; };
+  const foglioCal = () => `<div class="card">${qh('flask', 'Foglio operativo', 'Calorimetria con il Q-NRG+')}
+    <p class="muted" style="margin:0 0 10px">Una pagina da tenere al letto, con i controlli nell'ordine di esecuzione: prima, preparazione dello strumento, collegamento, durante, dopo. Le voci contrassegnate con ◇ riguardano un eventuale studio osservazionale: <b>ignorale se il paziente non è arruolato</b>.</p>
+    <div class="btns"><a class="btn primary" href="assets/fogli/calorimetria_qnrg.pdf" download="Calorimetria_Q-NRG_foglio_operativo.pdf">${ic('download', 18)} Scarica il PDF</a><a class="btn" href="assets/fogli/calorimetria_qnrg.html" target="_blank" rel="noopener">${ic('file', 18)} Apri la versione stampabile</a></div></div>`;
+  NT.calorimetria = p => { const m = misure(p); return foglioCal() + m.cal + cg(chartCards(p, ['Spesa energetica'])) + m.procCal; };
+  NT.misure = misure;
 
   // Azioni dei pulsanti del cruscotto (registrate dall'app dopo la definizione di ACTIONS)
   NT.azioni = {
