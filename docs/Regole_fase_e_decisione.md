@@ -105,6 +105,46 @@ Nutrizione: la linea guida internazionale 2019 (EPUAP, NPIAP, PPPIA; documento s
 
 Nota sulla prevenzione (non è nutrizione; Quick Reference Guide 2019 e documento sul riposizionamento, testi letti): riposizionamento individualizzato (raccomandazioni 5.1–5.6, la 5.1 forte con evidenza B1); decubito laterale a 30° meglio del laterale a 90° (5.8); testata il più bassa possibile, fino a un massimo di 30° (5.9: oltre aumenta la pressione su sacro e coccige), compatibile con la testata ≥ 30° del protocollo per la nutrizione enterale; nel critico instabile giri lenti e piccoli spostamenti frequenti (5.17, 5.18); talloni sospesi (6.2); superfici scelte per il paziente, con schiuma reattiva ad alta specifica rispetto alla schiuma standard (7.4); cute sotto i dispositivi e medicazione profilattica (8.1–8.5). Sono indicazioni generali, non specifiche per la terapia intensiva neurologica.
 
+## Approccio nutrizionale: micronutrienti e amminoacidi
+
+La pagina «Approccio nutrizionale» parte dalla decisione su energia e proteine e aggiunge una scheda per voce, con lo stato dell'ultima giornata. Le dosi sono solo quelle del protocollo di reparto: dove il protocollo non le indica (magnesio e fosfato da correggere, vitamina D, Abound) la scheda lo dice.
+
+**Rialimentazione.** Rischio moderato (almeno 2 criteri) o severo (almeno 1) dal profilo. Protocollo: NE al massimo 10–20 kcal/kg/die nelle prime 24 ore (5 se severo), poi +33% del target ogni 1–2 giorni; nella tabella di stratificazione 10 kcal/kg/die per 48 ore. Fosforo < 2,0 mg/dl: segnale di rialimentazione (restrizione temporanea dell'energia, De Waele e van Zanten 2022).
+
+**Tiamina.** Rischio di rialimentazione moderato o severo, alcolismo o fosforo < 2,0: 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7 (protocollo). La linea guida ESPEN sui micronutrienti suggerisce 100–300 mg/die per almeno 3–4 giorni (riportata da de Man 2025, testo letto); nessuna prova per dosi farmacologiche prolungate. Età > 65, CRRT e comorbidità ad alto rischio sono mostrate come fattori da valutare.
+
+**Fosfato, magnesio, potassio.** Ogni giorno nei primi 3 giorni (7 se il rischio di rialimentazione è alto), poi ogni settimana (protocollo 6.8).
+
+**Vitamine e oligoelementi.** Cernevit + Addamel per via endovenosa nei primi 3–5 giorni se la NE non è a regime, ogni giorno con la NP; vitamina K 1 fiala a settimana con la NE; 25-OH vitamina D, folati e B12 dopo la seconda settimana; con CRRT folati 1 mg/die, B6 10 mg/die, B1 25–100 mg/die, selenio 100 mcg/die, magnesio 1 g × 3/die. ESPEN 2023: micronutrienti ogni giorno con la NP (grado B); antiossidanti ad alte dosi senza carenza dimostrata non vanno dati; la CRRT oltre due settimane è causa di carenze, in particolare di rame. «NE a regime» per l'app significa energia erogata almeno pari al minimo dell'obiettivo di fase.
+
+**Glutammina e alanil-glutammina.** Il protocollo la prevede nel politrauma (0,2–0,3 g/kg/die per 5 giorni, 10–15 con ferite complesse). ESPEN 2023: dosi enterali aggiuntive nel trauma critico (R27, grado 0), non negli altri pazienti di terapia intensiva (R28, grado B), 0,3–0,5 g/kg/die nelle ustioni oltre il 20% (R26). Gunst 2018: due RCT con possibile danno, REDOXS con più mortalità nei pazienti con insufficienza multiorgano, uso non raccomandato; ESPEN 2023 legge REDOXS come squilibrio di gravità tra i bracci; Haines 2022: il rapporto urea/creatinina media il rischio associato alla glutammina. Scelta dell'app: «sconsigliata oggi» con AKI o CRRT, SOFA ≥ 9, UCR > 35, fase acuta o rientro; nel trauma cranico o midollare senza questi segnali «da valutare» (l'estensione dal politrauma al trauma cranico isolato è un'interpretazione).
+
+**Abound.** Il protocollo lo indica se il target proteico non è raggiunto con la NE, senza dose. Contiene HMB, arginina e glutammina (produttore). HMB: effetto piccolo sulla forza (SMD 0,31) e al limite sulla massa muscolare (SMD 0,25; p = 0,05), solo due RCT nel critico (Bear 2019; la prima autrice dichiara compensi da Abbott Nutrition tra altri). Arginina: risultati contrastanti nel critico (Gunst 2018). Scelta dell'app: «da valutare» solo se la NE non raggiunge il target proteico del profilo e il motore delle proteine non sconsiglia di aumentare; «sconsigliato» con AKI senza CRRT (tetto 0,8 g/kg), urea o UCR in aumento, fase acuta o rientro.
+
+**Punti del protocollo da chiarire**, segnalati nella pagina e non risolti: vitamina D dal giorno 21 (6.7) oppure dopo la seconda settimana (6.8); rampa di rialimentazione 10 kcal/kg per 48 ore oppure 10–20 kcal/kg nelle prime 24 ore; proteine 1,8–2,5 g/kg/die in CRRT contro gli obiettivi di fase dell'app; durata della tiamina (giorno 7 contro 3–4 giorni); glutammina nel trauma contro le cautele della letteratura.
+
+## Cosa dosare e quando
+
+La pagina divide gli esami dell'ultima giornata in «Da fare», «A posto» e «Più avanti o solo in certi casi». «Ultima volta» è l'ultima giornata in cui il valore è stato inserito nell'app; per il peso, che viene ricopiato da un giorno all'altro, è l'ultima in cui è cambiato.
+
+| Esame | Frequenza usata | Quando cambia |
+|---|---|---|
+| Fosfato | ogni giorno nei primi 3 giorni, poi ogni 7 | quotidiano fino al giorno 7 con rischio di rialimentazione; quotidiano se ultimo valore < 2,5 mg/dl, con rischio di rialimentazione e NE sotto obiettivo, con CRRT o dopo un rientro in fase acuta |
+| Magnesio | ogni giorno nei primi 3 (o 7) giorni, poi ogni 7 | quotidiano dopo un rientro |
+| Potassio, sodio, glicemia | ogni giorno | |
+| Urea e creatinina | ogni giorno nei primi 3 (o 7) giorni, poi ogni 7 | quotidiane con AKI o CRRT |
+| Calcio, albumina, peso, bilancio idrico | ogni 7 giorni | |
+| Trigliceridi | ogni 7 giorni | ogni 3 con propofol, NP o ultimo valore > 400 mg/dl |
+| AST e ALT | ogni 7 giorni | ogni 3 con NP |
+| Azoto urinario 24 h | ogni 7 giorni | anche quando le proteine cambiano di almeno 0,2 g/kg |
+| Ristagno gastrico | ogni giorno | solo con SNG o NE + NP |
+| 25-OH vitamina D, folati, B12 | ogni 7 giorni | dal giorno 15 |
+| Rame, selenio, zinco | da considerare | CRRT da più di 14 giorni |
+
+Fonti: protocollo di reparto (6.3, 6.6–6.10, 6.12) per le scadenze; Berger 2019 (tab. 2, testo letto nel manoscritto accettato) dove chiede di più. Differenze mostrate nella pagina e non risolte: trigliceridi e AST/ALT due volte a settimana e urea tre volte a settimana in Berger 2019 contro il controllo settimanale del protocollo; fosfato e magnesio quotidiani più a lungo.
+
+Scelte dell'app, da confermare: soglia di 2,5 mg/dl per tenere il fosfato quotidiano; trigliceridi e AST/ALT ogni 3 giorni nelle condizioni indicate; urea e creatinina quotidiane con AKI o CRRT; in un riquadro a parte, PCR e urea/creatinina suggerite se più vecchie di 2 giorni perché servono alla proposta di fase. Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura.
+
 ## Prossime misure
 
 Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ripeti» dopo un evento acuto successivo all'ultima misura e un avviso se la fase è cambiata dopo di essa. Ecografia del quadricipite: finestre giorni 3–5 e 10–14. Bilancio azotato: dopo ogni cambio di apporto proteico e almeno ogni settimana. PCR, urea e creatinina: la traiettoria conta più del singolo valore.

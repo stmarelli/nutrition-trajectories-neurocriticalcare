@@ -59,8 +59,8 @@
   /* ---------- Paziente ---------- */
   NT.viewPatient = function (p, tab) {
     tab = ALIAS[tab] || tab || 'cruscotto';
-    const corpo = { cruscotto: NT.cruscotto, nutrizione: NT.nutrizione, calorimetria: NT.calorimetria, esami: NT.esami, muscolo: NT.muscolo, giornate: tabGiornate, profilo: tabProfilo }[tab] || NT.cruscotto;
-    const nome = { cruscotto: 'Cruscotto', nutrizione: 'Nutrizione fornita', calorimetria: 'Calorimetria', esami: 'Trend degli esami', muscolo: 'Ecografia muscolare', giornate: 'Giornate', profilo: 'Profilo' }[tab] || 'Cruscotto';
+    const corpo = { cruscotto: NT.cruscotto, nutrizione: NT.nutrizione, calorimetria: NT.calorimetria, esami: NT.esami, muscolo: NT.muscolo, approccio: NT.approccio, dosare: NT.dosare, giornate: tabGiornate, profilo: tabProfilo }[tab] || NT.cruscotto;
+    const nome = { cruscotto: 'Cruscotto', nutrizione: 'Nutrizione fornita', calorimetria: 'Calorimetria', esami: 'Trend degli esami', muscolo: 'Ecografia muscolare', approccio: 'Approccio nutrizionale', dosare: 'Cosa dosare e quando', giornate: 'Giornate', profilo: 'Profilo' }[tab] || 'Cruscotto';
     const fab = tab === 'profilo' ? '' : `<button class="fab" data-act="newDay" data-id="${p.id}" aria-label="Nuova giornata">${ic('plus', 26)}</button>`;
     return { title: nome, sub: p.code, back: '#/', pchip: `${avatar(p.code, 26)}${esc(p.code)}`, pchipHref: '#/p/' + p.id, html: NT.banner(p) + corpo(p) + fab, bnav: NT.nav(p, tab) };
   };
@@ -202,10 +202,10 @@
       ${riv ? `<div class="c12">${rivalHtml(riv)}</div>` : ''}
       <div class="c12">${NT.gateHtml(p, n, st)}</div>
       ${NT.giAttivo(d) ? `<div class="c12">${NT.giHtml(p, n, d)}</div>` : ''}
-      <div class="c7"><div class="card">${qh('check', 'Che cosa prescrivere', 'Decisione di oggi')}${NT.decisioneHtml(dec)}</div></div>
+      <div class="c7"><div class="card">${qh('check', 'Che cosa prescrivere', 'Decisione di oggi')}${NT.decisioneHtml(dec)}<a class="btn full" href="#/p/${p.id}/approccio">${ic('check', 18)} Approccio nutrizionale: tiamina, vitamine, glutammina, Abound</a></div></div>
       <div class="c5"><div class="card">${qh('undo', 'Dove riparto', 'Livello tollerato e ultimo gradino')}${gradinoHtml(dec, p, n, d)}</div></div>
       <div class="c12"><div class="card">${qh('droplet', 'Che cosa spende e che cosa tollera', 'Segnali di oggi')}<div class="tiles">${tiles}</div>${gap}</div></div>
-      <div class="c12"><div class="card">${qh('search', 'Come verifico', 'Prossime misure')}${verifica}</div></div>
+      <div class="c12"><div class="card">${qh('search', 'Come verifico', 'Prossime misure')}${verifica}<a class="btn full" href="#/p/${p.id}/dosare">${ic('flask', 18)} Cosa dosare e quando</a></div></div>
       <div class="c5 gc"><div class="card">${qh('user', 'Chi è il paziente', 'Fenotipo')}${chi}</div></div>
       <div class="c12">${daGuardare(p)}</div></div>`;
   };

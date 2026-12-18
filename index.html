@@ -53,6 +53,8 @@
 <script src="assets/gi.js"></script>
 <script src="assets/lesioni.js"></script>
 <script src="assets/muscolo.js"></script>
+<script src="assets/approccio.js"></script>
+<script src="assets/monitoraggio.js"></script>
 <script src="assets/regole.js"></script>
 <script>
 'use strict';
@@ -170,6 +172,12 @@ const GROUPS = [
     { k: 'na', l: 'Sodio', u: 'mmol/L', min: 100, max: 180 },
     { k: 'tg', l: 'Trigliceridi', u: 'mg/dl', min: 20, max: 3000 },
     { k: 'nh3', l: 'Ammoniemia (se funzione epatica alterata)', u: 'µmol/L', min: 5, max: 500 },
+    { k: 'ca', l: 'Calcio totale', u: 'mg/dl', min: 4, max: 18, step: 0.1 },
+    { k: 'ast', l: 'AST', u: 'U/L', min: 1, max: 30000, s: 'AST' },
+    { k: 'alt', l: 'ALT', u: 'U/L', min: 1, max: 30000, s: 'ALT' },
+    { k: 'vitd', l: '25-OH vitamina D', u: 'ng/ml', min: 0, max: 250, step: 0.1 },
+    { k: 'folati', l: 'Folati', u: 'ng/ml', min: 0, max: 200, step: 0.1 },
+    { k: 'b12', l: 'Vitamina B12', u: 'pg/ml', min: 0, max: 10000 },
   ]},
   { id: 'gli', title: 'Glicemia e insulina', open: false, fields: [
     { k: 'glic_media', l: 'Glicemia media del giorno', u: 'mg/dl', min: 30, max: 700 },
@@ -277,6 +285,11 @@ const REFS = {
   npiap16: 'National Pressure Injury Advisory Panel. Pressure Injury Stages (poster di stadiazione), settembre 2016: definizioni di stadio 1, 2, 3, 4, non stadiabile e lesione profonda (testo letto).',
   epuap19: 'European Pressure Ulcer Advisory Panel, National Pressure Injury Advisory Panel, Pan Pacific Pressure Injury Alliance. Prevention and Treatment of Pressure Ulcers/Injuries: Clinical Practice Guideline. The International Guideline, 2019: documento evidence-to-decision sulla nutrizione, raccomandazioni 4.6, 4.7 e 4.10 (testo letto).',
   epuap19qrg: 'European Pressure Ulcer Advisory Panel, National Pressure Injury Advisory Panel, Pan Pacific Pressure Injury Alliance. Prevention and Treatment of Pressure Ulcers/Injuries: Quick Reference Guide (abridged guideline), 2019: raccomandazioni 2.1, 5.1-5.18, 6.2, 6.4, 7.1-7.7, 8.1-8.5; documento evidence-to-decision sul riposizionamento (5.8, 5.9). Testi letti, riassunti con parole nostre.',
+  deman25: 'de Man AME, Stoppe C, Koekkoek KWAC, Briassoulis G, et al. What do we know about micronutrients in critically ill patients? A narrative review. JPEN J Parenter Enteral Nutr 2025;49(1):33-58. doi:10.1002/jpen.2700. Testo letto: tiamina, rischio di carenza, CRRT e rame.',
+  gunst18aa: 'Gunst J, Vanhorebeek I, Thiessen SE, Van den Berghe G. Amino acid supplements in critically ill patients. Pharmacol Res 2018;130:127-131. doi:10.1016/j.phrs.2017.12.007. Testo letto (manoscritto accettato); rivista, volume e DOI verificati con una ricerca.',
+  haines22: 'Haines RW, Fowler AJ, Wan YI, Flower L, Heyland DK, Day A, Pearse RM, Prowle JR, Puthucheary Z. Catabolism in critical illness: a reanalysis of the REducing Deaths due to OXidative Stress (REDOXS) trial. Crit Care Med 2022, pagina iniziale 1072 (volume e DOI non verificati). Testo letto.',
+  bear19: 'Bear DE, Langan A, Dimidi E, Wandrag L, Harridge SDR, Hart N, Connolly B, Whelan K. beta-Hydroxy-beta-methylbutyrate and its impact on skeletal muscle mass and physical function in clinical practice: a systematic review and meta-analysis. Am J Clin Nutr 2019;109:1119-1132. Conflitti dichiarati: la prima autrice riceve compensi da aziende di nutrizione, tra cui Abbott Nutrition. Testo letto.',
+  abbott: 'Abbott. Abound, scheda del prodotto (HMB, arginina, glutammina): https://www.family.abbott/sg-en/abound/products/abound.html. Fonte commerciale del produttore, pagina di un altro mercato: i contenuti per bustina vanno verificati sull\'etichetta del prodotto in reparto.',
   statpearls: 'Pressure Injury. StatPearls, NCBI Bookshelf NBK553107: fasce della scala di Braden (6–23; ≤ 9 molto alto, 10–12 alto, 13–14 moderato, 15–18 lieve); fonte secondaria consultata tramite ricerca.',
   ahrq: 'Agency for Healthcare Research and Quality. Preventing pressure injuries in hospitals, strumenti di valutazione del rischio: un punteggio di Braden ≤ 18 indica in genere rischio (fonte consultata tramite ricerca).',
   puthucheary13: 'Puthucheary ZA, Rawal J, McPhail M et al. Acute skeletal muscle wasting in critical illness. JAMA 2013;310:1591-1600. doi:10.1001/jama.2013.278481 (cifre sul retto femorale dal capitolo ecografia del libro di lavoro; articolo originale non riletto).',
@@ -1365,7 +1378,7 @@ const QSEC = [
              { title: 'Ho già un valore misurato (calorimetria o VCO₂ del ventilatore)', keys: ['ree_ic', 'vo2', 'vco2'] }] },
   { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['kcal_presc', 'prot_presc', 'sosp_h', 'sosp_m', 'gluc', 'citr'], extraTitle: 'Prescritto, sospensioni e altre calorie non nutrizionali (glucosio, citrato)' },
   { id: 'q_azo', title: 'Bilancio azotato', icon: 'layers', keys: ['uun', 'diuresi', 'uun_tot', 'urea_i', 'urea_f'], extra: ['tun', 'eff_urea', 'eff_vol', 'n_altro'], extraTitle: 'CRRT, azoto urinario totale, altre perdite' },
-  { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg'], extraTitle: 'Altri esami (albumina, IGF-1, sodio, trigliceridi)' },
+  { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg', 'ca', 'ast', 'alt', 'vitd', 'folati', 'b12'], extraTitle: 'Altri esami (sodio, calcio, trigliceridi, fegato, albumina, IGF-1, vitamine)' },
   { id: 'q_gli', title: 'Glicemia e insulina', icon: 'zap', keys: ['ins_h', 'glic_max'], extra: ['glic_media', 'ins'], extraTitle: 'Altri dati glicemici' },
   { id: 'q_cute', title: 'Cute e lesioni da decubito', icon: 'layers', keys: ['braden', 'lpp', 'lpp_n', 'lpp_origine', 'lpp_sede'], open: false },
   { id: 'q_gi', title: 'Tolleranza gastrointestinale', icon: 'shield', keys: ['grv', 'vomito', 'diarrea'], extra: ['distens', 'stipsi', 'iap', 'procin'], extraTitle: 'Altri segni gastrointestinali', open: false },
