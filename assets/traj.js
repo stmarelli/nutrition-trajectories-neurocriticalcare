@@ -57,7 +57,7 @@
   NT.SOGLIE = { nora: 0.05, noraAlta: 0.2, sofaPeggio: 2, sofaAlto: 9, sofaMiglio: 2, sofaBasso: 2, pcrAbs: 10, ucrAbs: 2, insHAbs: 0.5, insAbs: 4, fosfCalo: 0.5, fosfMin: 2.0, fosfTardiva: 0.8, nbOk: -5, vecchio: 2 };
 
   const trend = (p, n, d, f, absMin) => { const t = tendenza(serieOggi(p, n, d, f)); if (t && t.dir !== 0 && absMin != null && Math.abs(t.delta) < absMin) t.dir = 0; return t; };
-  const dirTxt = (t, u, k) => `${t.dir > 0 ? 'in aumento' : t.dir < 0 ? 'in calo' : 'stabile'} (${fmt(t.a[1], k || 0)} → ${fmt(t.b[1], k || 0)}${u ? ' ' + u : ''})`;
+  const dirTxt = (t, u, k) => `${t.dir > 0 ? 'in aumento, ' : t.dir < 0 ? 'in calo, ' : ''}${variazione(t)} (${fmt(t.a[1], k || 0)} → ${fmt(t.b[1], k || 0)}${u ? ' ' + u : ''})`;
 
   // Ogni marcatore ha uno stato: 'ok' (concorde con l'avanzamento), 'sfav' (situazione sfavorevole ma non in peggioramento), 'peggio' (peggioramento oltre la soglia minima), null (dato non disponibile).
   // Gruppi: H = emodinamica e organi, R = risposta metabolica e tolleranza, F = funzione (conta solo per il recupero).
@@ -79,7 +79,7 @@
       if (dl != null && dl >= S0.sofaPeggio) add('sofa', 'SOFA', 'H', 'peggio', `in peggioramento (${pr} → ${d.sofa})`);
       else if (dl != null && dl <= -1) add('sofa', 'SOFA', 'H', 'ok', `in miglioramento (${pr} → ${d.sofa})`);
       else if (d.sofa >= S0.sofaAlto) add('sofa', 'SOFA', 'H', 'sfav', `${d.sofa} (≥ 9) senza miglioramento`);
-      else add('sofa', 'SOFA', 'H', 'ok', `${d.sofa}, stabile`);
+      else add('sofa', 'SOFA', 'H', 'ok', pr != null ? `${pr} → ${d.sofa} (${segnato(dl, 0)})` : `${d.sofa}`);
     } else add('sofa', 'SOFA', 'H', null, 'non inserito');
     // eventi acuti e CRRT appena avviata: peggioramento clinico
     for (const k of NT.eventiDi(d)) add('ev', 'Evento acuto', 'H', 'peggio', NT.evNome(k).toLowerCase());
@@ -104,7 +104,7 @@
     if (nbOggi == null) add('nb', 'Bilancio azotato', 'R', null, 'non calcolabile');
     else if (tN && fresco(tN) && tN.dir < 0) add('nb', 'Bilancio azotato', 'R', 'peggio', `in peggioramento (${fmt(tN.a[1], 1)} → ${fmt(tN.b[1], 1)} g N/die)`);
     else if (tN && fresco(tN) && tN.dir > 0) add('nb', 'Bilancio azotato', 'R', 'ok', `in miglioramento (${fmt(tN.a[1], 1)} → ${fmt(tN.b[1], 1)} g N/die)`);
-    else if (nbOggi > S0.nbOk) add('nb', 'Bilancio azotato', 'R', 'ok', `${fmt(nbOggi, 1)} g N/die (≥ −5), stabile`);
+    else if (nbOggi > S0.nbOk) add('nb', 'Bilancio azotato', 'R', 'ok', `${fmt(nbOggi, 1)} g N/die (≥ −5)${tN && fresco(tN) ? ', variazione ' + variazione(tN, 1) : ''}`);
     else add('nb', 'Bilancio azotato', 'R', 'sfav', `${fmt(nbOggi, 1)} g N/die, catabolismo ${nbCat(nbOggi)} e non in miglioramento`);
     // fosforo
     const pp = serieOggi(p, n, d, x => x.p), pl = pp.length ? pp[pp.length - 1] : null, pv = pp.length > 1 ? pp[pp.length - 2][1] : null;
@@ -280,7 +280,7 @@
     else if (fase === 0) both('stop', 'Fase acuta: non forzare l\'avanzamento');
     else if (fase === 1 || fase === 2) both('vai', `Fase ${NT.FASI[fase].toLowerCase()}${st.da === 'suggerita' ? ' (suggerita dai dati)' : ''}`);
     else both('info', 'Fase non determinabile: indica noradrenalina, SOFA e mobilizzazione');
-    if (tPCR) both(tPCR.dir > 0 ? 'stop' : tPCR.dir < 0 ? 'vai' : 'info', `PCR ${tPCR.dir > 0 ? 'in aumento' : tPCR.dir < 0 ? 'in calo' : 'stabile'} (${fmt(tPCR.a[1])} → ${fmt(tPCR.b[1])} mg/L)`);
+    if (tPCR) both(tPCR.dir > 0 ? 'stop' : tPCR.dir < 0 ? 'vai' : 'info', `PCR ${tPCR.dir > 0 ? 'in aumento, ' : tPCR.dir < 0 ? 'in calo, ' : ''}${variazione(tPCR)} (${fmt(tPCR.a[1])} → ${fmt(tPCR.b[1])} mg/L)`);
     // --- tolleranza: fosforo, insulina, gastrointestinale, RQ (riguardano l'energia) ---
     const grave = pos(d.p) && d.p < 2.0;
     if (grave) mE.push({ tipo: 'stop', t: `Fosforo ${fmt(d.p, 1)} mg/dl (< 2,0): ipofosfatemia da rialimentazione` });
@@ -296,13 +296,13 @@
     if (gr && gr.esito === 'non tollerato') both('stop', `L'ultimo aumento (giorno ${gr.giorno}) non è stato tollerato`);
     else if (gr && gr.esito === 'tollerato') both('vai', `L'ultimo aumento (giorno ${gr.giorno}) è stato tollerato`);
     // --- urea / UCR / bilancio azotato (riguardano le proteine) ---
-    if (tU) mP.push(tU.dir > 0 ? { tipo: 'stop', t: `UCR in aumento (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})${tProt && tProt.dir > 0 ? ' dopo un aumento delle proteine' : ''}` }
-      : { tipo: 'vai', t: `UCR ${tU.dir < 0 ? 'in calo' : 'stabile'} (${fmt(tU.b[1], 1)})` });
+    if (tU) mP.push(tU.dir > 0 ? { tipo: 'stop', t: `UCR in aumento, ${variazione(tU)} (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})${tProt && tProt.dir > 0 ? ' dopo un aumento delle proteine' : ''}` }
+      : { tipo: 'vai', t: `UCR ${tU.dir < 0 ? 'in calo, ' : ''}${variazione(tU)} (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})` });
     if (tUrea && tUrea.b[1] / tUrea.a[1] >= 2) mP.push({ tipo: 'stop', t: 'Urea più che raddoppiata' });
     let riduciP = false;
     if (c.nb != null) {
       if (c.nb > 3) { riduciP = true; mP.push({ tipo: 'stop', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (> +3): riduci le proteine (protocollo)` }); }
-      else if (tNB && tNB.dir > 0) mP.push({ tipo: 'vai', t: `Bilancio azotato in miglioramento (${fmt(tNB.a[1], 1)} → ${fmt(tNB.b[1], 1)})` });
+      else if (tNB && tNB.dir > 0) mP.push({ tipo: 'vai', t: `Bilancio azotato in miglioramento, ${variazione(tNB, 1)} (${fmt(tNB.a[1], 1)} → ${fmt(tNB.b[1], 1)})` });
       else if (c.nb <= -5) mP.push({ tipo: 'info', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die: catabolismo ${nbCat(c.nb)}` });
       else mP.push({ tipo: 'vai', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (≥ −5)` });
     } else mP.push({ tipo: 'info', t: 'Bilancio azotato non calcolabile: servono urea urinaria, diuresi e urea plasmatica' });

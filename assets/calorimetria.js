@@ -147,16 +147,16 @@
     let h = `<li><a href="#/p/${p.id}/d/${x.g}"><b>Giorno ${x.g}: ${fmt(x.ree)} kcal/die</b></a> · ${fmt(x.ree / x.c.cw, 1)} kcal/kg${x.c.rqMis != null ? ' · RQ ' + fmt(x.c.rqMis, 2) : ''} <span class="chip ${x.q.tono}">${QTXT[x.q.tono]}</span>`
       + (x.q.note.length ? `<span class="rsrc">${esc(x.q.note.join('; '))}</span>` : '');
     if (!prima) return h + '</li>';
-    const dk = x.ree - prima.ree, pc = dk / prima.ree * 100, verso = Math.abs(pc) <= S('trend_pct') ? 'stabile' : pc > 0 ? 'in aumento' : 'in calo';
+    const dk = x.ree - prima.ree, pc = dk / prima.ree * 100;
     const righe = VAR.map(([nome, f]) => [nome, f(prima.d, prima.c), f(x.d, x.c)]).filter(([, a, b]) => (a || b) && a !== b);
     const ev = dayNums(p).filter(g => g > prima.g && g <= x.g && NT.eventiDi(p.days[g]).length);
-    h += `<p class="dx">${segno(dk)}${fmt(dk)} kcal (${segno(dk)}${fmt(pc)}%) rispetto al giorno ${prima.g}: <b>${verso}</b>.${ev.length ? ` In mezzo: evento acuto al giorno ${ev.join(', ')}.` : ''}</p>`;
+    h += `<p class="dx">${segno(dk)}${fmt(dk)} kcal (${segno(dk)}${fmt(pc)}%) rispetto al giorno ${prima.g}.${ev.length ? ` In mezzo: evento acuto al giorno ${ev.join(', ')}.` : ''}</p>`;
     if (righe.length) h += `<div class="scroll"><table><thead><tr><th>Cambiato</th><th>g.${prima.g}</th><th>g.${x.g}</th></tr></thead><tbody>${righe.map(([nome, a, b]) => `<tr><td>${nome}</td><td style="white-space:normal">${esc(a || '–')}</td><td style="white-space:normal">${esc(b || '–')}</td></tr>`).join('')}</tbody></table></div>`;
     return h + '</li>';
   }
   const elenco = (p, m) => card('clipboard', 'Misure', `Una per una (${m.length})`,
     `<ul class="rl">${m.map((x, i) => voce(p, x, m[i - 1])).reverse().join('')}</ul>`
-    + `<p class="hint">Le differenze tra due misure mostrano cosa è cambiato intorno, non dimostrano la causa. «Stabile» = variazione entro il ${S('trend_pct')}% (scelta dell'app, modificabile nei Parametri).</p>`);
+    + `<p class="hint">Le differenze tra due misure mostrano cosa è cambiato intorno, non dimostrano la causa.</p>`);
 
   /* ---------- Senza calorimetro: le alternative con i dati dell'ultima giornata ---------- */
   const NOTE = { 'Calorimetria indiretta': 'riferimento', 'Weir (VO₂ + VCO₂)': 'scambi gassosi misurati o VO₂ da Fick', 'VO₂ × 7': 'protocollo di reparto', 'VCO₂ × 8,19': 'protocollo di reparto; tende a sovrastimare',

@@ -241,7 +241,7 @@ const SETTINGS_DEF = [
   { k: 'kcal_citrato', l: 'Energia del citrato della CRRT', u: 'kcal/mmol', def: 0.59, step: 0.01, hint: 'Valore lordo (come da protocollo di misura): l\'apporto netto dipende dalla quota rimossa con l\'effluente.' },
   { k: 'vd_hme', l: 'Spazio morto del filtro HME e raccordi', u: 'ml', def: 50, step: 1, hint: 'Sempre presente nel paziente ventilato con HME: inserisci il valore del modello in uso (scheda tecnica del filtro). Il predefinito di 50 ml è una scelta dell\'app, non un valore dalla letteratura della cartella.' },
   { k: 'trend_finestra', l: 'Finestra delle tendenze', u: 'n. valori', def: 3, step: 1, hint: 'Quanti valori recenti di ogni indicatore vengono confrontati (minimo 2). Scelta operativa dell\'app, non derivata da studi.' },
-  { k: 'trend_pct', l: 'Variazione considerata «stabile»', u: '%', def: 10, step: 1, hint: 'Sotto questa variazione relativa un indicatore è letto come stabile. Scelta operativa dell\'app, non derivata da studi.' },
+  { k: 'trend_pct', l: 'Variazione minima che conta per il consiglio', u: '%', def: 10, step: 1, hint: 'Sotto questa variazione relativa un indicatore non sposta fase né consiglio; il valore della variazione è sempre mostrato. Scelta operativa dell\'app, non derivata da studi.' },
   { k: 'fase_giorni', l: 'Giorni di concordanza per avanzare di fase', u: 'giorni', def: 2, step: 1, hint: 'Per passare a una fase più stabile tutti i marcatori disponibili devono essere concordi per questo numero di giorni consecutivi (il peggioramento invece è immediato). La van Zanten 2026 chiede un miglioramento «sostenuto» senza definirlo: 2 giorni (≈ 48 ore) è una scelta dell\'app, in linea con la finestra di 24–48 ore del cancello di prontezza metabolica.' },
   { k: 'ree_validita', l: 'Validità del REE misurato', u: 'giorni', def: 5, step: 1, hint: 'Nei giorni senza misura si usa l\'ultimo REE misurato, se più recente di questi giorni e senza eventi acuti dopo di lui; altrimenti la stima 25 kcal/kg. Scelta operativa dell\'app: il protocollo ripete la misura ogni 3–4 giorni.' },
   { k: 'nb_delta', l: 'Variazione minima del bilancio azotato', u: 'g N/die', def: 2, step: 0.5, hint: 'Nelle meta-analisi i sopravvissuti guadagnavano in media circa +4 g N/die (Zhu 2022): la soglia dell\'app è più prudente ed è modificabile.' },
@@ -769,7 +769,7 @@ function insights(p, n, d) {
    4b. TENDENZE E CONSIGLI DI COMPORTAMENTO
    Gli articoli della cartella insistono su un punto: conta la traiettoria, non il singolo valore
    (bilancio azotato, UCR, urea, fosforo, PCR, REE). Qui ogni indicatore viene letto sugli ultimi
-   valori disponibili e confrontato con ciò che gli studi descrivono. Le soglie di "stabile" sono scelte
+   valori disponibili e confrontato con ciò che gli studi descrivono. Le soglie sotto cui una variazione non pesa sono scelte
    operative dell'app (modificabili in Parametri): NON derivano da studi. Nessuna regola è un algoritmo validato.
    ===================================================================== */
 // Serie [giorno, valore] di un indicatore, solo per i giorni in cui esiste
@@ -783,8 +783,10 @@ function tendenza(pts, soglia) {
   const piccolo = soglia != null ? Math.abs(delta) < soglia : rel != null && Math.abs(rel) < S('trend_pct');
   return { a, b, delta, rel, dir: piccolo || delta === 0 ? 0 : delta > 0 ? 1 : -1 };
 }
-const freccia = t => !t ? '–' : t.dir > 0 ? '▲' : t.dir < 0 ? '▼' : '=';
-const da_a = (t, dec) => `${fmt(t.a[1], dec)} → ${fmt(t.b[1], dec)} (giorni ${t.a[0]}–${t.b[0]})`;
+// La variazione con il suo segno: in percentuale, oppure come differenza (con i decimali indicati) dove la percentuale inganna o parte da zero
+const segnato = (x, dec) => { const r = +x.toFixed(dec); return (r > 0 ? '+' : '') + fmt(r || 0, dec); };
+const variazione = (t, dec) => dec == null && t.rel != null ? segnato(t.rel, 0) + '%' : segnato(t.delta, dec || 0);
+const da_a = (t, dec, diff) => `${fmt(t.a[1], dec)} → ${fmt(t.b[1], dec)} (${variazione(t, diff ? dec : null)}, giorni ${t.a[0]}–${t.b[0]})`;
 
 function trendAdvice(p) {
   const days = dayNums(p);
@@ -820,7 +822,7 @@ function trendAdvice(p) {
 
   // --- Bilancio azotato ---
   if (tNB) {
-    const v = tNB.b[1], arr = da_a(tNB, 1);
+    const v = tNB.b[1], arr = da_a(tNB, 1, true);
     if (tNB.dir > 0) add({ tone: 'ok', t: `Bilancio azotato in miglioramento: ${arr} g N/die`,
       x: 'Nelle meta-analisi è il miglioramento nel tempo, non il valore iniziale, ad associarsi a minore mortalità (i sopravvissuti guadagnavano in media circa +4 g/die); nel neuro-critico il miglioramento si associava a minore mortalità intraospedaliera e a esiti funzionali migliori (dati osservazionali). I pazienti con bilancio migliorato ricevevano anche più proteine e calorie.',
       adv: `Ricontrolla il bilancio tra 48–72 h per confermare il miglioramento.${v <= -5 ? ' Il valore resta sotto −5 g N/die: controlla erogato reale, energia e andamento di urea e UCR.' : ''}`,
@@ -833,13 +835,13 @@ function trendAdvice(p) {
       ev: EV.REV, f: 'Bassa', src: ['zhu22', 'vanzanten26', 'protocollo'] });
     else if (v <= -5) {
       const aTarget = T && cL.protKg != null && cL.protKg >= T.prot[1] - 0.05;
-      add({ tone: 'warn', t: `Bilancio azotato stabilmente negativo (${fmt(v, 1)} g N/die)`,
+      add({ tone: 'warn', t: `Bilancio azotato ancora negativo: ${arr} g N/die`,
         x: 'Un bilancio negativo che non migliora nel tempo si associa a esiti peggiori (dati osservazionali), ma in fase acuta parte della perdita non è comprimibile con la nutrizione (resistenza anabolica).',
         adv: aTarget ? 'Le proteine sono già al massimo del target del profilo: la perdita residua riflette catabolismo poco comprimibile. Controlla energia (REE misurato), controllo glicemico, infiammazione (PCR) e mobilizzazione; non aumentare le proteine solo per correggere il numero.'
           : 'Controlla erogato reale, energia, PCR e andamento di urea e UCR. Il protocollo, dopo il giorno 7 con bilancio moderato-severo, porta le proteine al target o fino a 1,5 g/kg se tollerato.',
         why: 'Nelle prime fasi la proteolisi è guidata dall\'infiammazione e dalla risposta endocrina di stress, non dalla carenza di substrato: la nutrizione la attenua solo in parte.',
         ev: EV.REV, f: 'Bassa', src: ['zhu22', 'kim20', 'protocollo', 'vanzanten26'] });
-    } else add({ tone: 'ok', t: `Bilancio azotato stabile (${fmt(v, 1)} g N/die)`, x: v > 3 ? 'Il valore è sopra +3 g/die: il protocollo indica di ridurre l\'apporto proteico.' : 'Bilancio vicino alla parità: è l\'obiettivo del protocollo (in pari, fino a +3 g/die).',
+    } else add({ tone: 'ok', t: `Bilancio azotato: ${arr} g N/die`, x: v > 3 ? 'Il valore è sopra +3 g/die: il protocollo indica di ridurre l\'apporto proteico.' : 'Bilancio vicino alla parità: è l\'obiettivo del protocollo (in pari, fino a +3 g/die).',
       adv: v > 3 ? 'Riduci l\'apporto proteico come da protocollo e ricontrolla.' : 'Ricontrolla il bilancio ogni settimana, o prima se cambia il quadro clinico.',
       why: 'Un bilancio in pari indica che apporto e perdite si equilibrano; un bilancio molto positivo può riflettere sovrastima dell\'apporto o sottostima delle perdite.', ev: EV.PROTO, f: 'Bassa', src: ['protocollo'] });
   }
@@ -864,7 +866,7 @@ function trendAdvice(p) {
       x: 'Oltre i primi 10 giorni un UCR che continua a salire accompagna la persistent critical illness. Attenzione: il rapporto sale anche perché la creatinina scende con la perdita di massa muscolare (la creatinina urinaria cala di circa 1%/die nei ricoveri lunghi).',
       adv: 'Valuta la massa muscolare (ecografia, se disponibile), rivaluta l\'energia con il REE misurato e le proteine rispetto alla fase, e considera mobilizzazione/riabilitazione. Escludi cause non catabolitiche (disidratazione, sanguinamento, funzione renale o epatica, CRRT, corticosteroidi).',
       why: 'Con il perdurare della malattia il muscolo continua a degradarsi e il denominatore (creatinina) si riduce: il rapporto cresce anche senza maggior produzione di urea.', ev: EV.REV, f: 'Bassa', src: ['paulus25', 'zijlstra'] });
-    else add({ tone: v > 35 ? 'info' : 'ok', t: `UCR ${tU.dir < 0 ? 'in calo' : 'stabile'}${v > 35 ? ' ma ancora > 35' : ''}: ${arr}`,
+    else add({ tone: v > 35 ? 'info' : 'ok', t: `UCR${tU.dir < 0 ? ' in calo' : ''}${v > 35 ? (tU.dir < 0 ? ' ma ancora > 35' : ' sopra 35') : ''}: ${arr}`,
       x: 'Un UCR basso o in calo è stato proposto come marcatore dei pazienti che rispondono alla proteina; è stabile o in calo nei responder soprattutto dopo i giorni 3–5.' + (v > 35 ? ' Il valore resta sopra 35 (BUN/Cr), soglia di catabolismo proteico aumentato (Stoppe 2024).' : ''),
       adv: 'Ricontrolla urea e creatinina dopo ogni cambio di apporto: l\'UCR aiuta a capire se le proteine in più vengono utilizzate.',
       why: 'Meno amminoacidi in eccesso entrano nel ciclo dell\'urea: significa che una quota maggiore viene utilizzata.', ev: EV.REV, f: 'Bassa', src: ['paulus25'] });
@@ -882,18 +884,18 @@ function trendAdvice(p) {
       x: `Infiammazione ${liv}. Una PCR in calo è coerente con la transizione verso la stabilità metabolica descritta nella review 2026.` + nota,
       adv: 'Leggila insieme a UCR, bilancio azotato e tolleranza gastrointestinale; ricontrolla a 48 h.',
       why: 'Con la risoluzione dell\'infiammazione migliorano insulino-resistenza e utilizzo degli amminoacidi: la nutrizione può essere più efficace.', ev: EV.RIC, f: 'Molto bassa', src: ['vanzanten26', 'merker20', 'yeh18'] });
-    else add({ tone: v > 100 ? 'info' : 'ok', t: `PCR stabile (${fmt(v)} mg/L): infiammazione ${liv}`, x: 'Usa la PCR come contesto della risposta alla nutrizione, non come soglia per modificare la dose.' + nota,
+    else add({ tone: v > 100 ? 'info' : 'ok', t: `PCR: ${arr} mg/L, infiammazione ${liv}`, x: 'Usa la PCR come contesto della risposta alla nutrizione, non come soglia per modificare la dose.' + nota,
       adv: v > 100 ? 'Con infiammazione alta una risposta anabolica piena è meno probabile: evita escalation aggressive e valuta la tolleranza.' : 'Nessuna azione specifica.', why: 'La PCR è un marcatore di fase acuta: indica quanto è attiva la risposta infiammatoria, che condiziona catabolismo e insulino-resistenza.', ev: EV.POSTHOC + ' (non ICU)', f: 'Molto bassa', src: ['merker20', 'yeh18'] });
   }
 
   // --- IGF-1 (asse somatotropo) ---
-  if (tIGF) add({ tone: 'info', t: `IGF-1 ${tIGF.dir > 0 ? 'in risalita' : tIGF.dir < 0 ? 'in calo' : 'stabile'}: ${da_a(tIGF, 0)} ng/ml`,
+  if (tIGF) add({ tone: 'info', t: `IGF-1${tIGF.dir > 0 ? ' in risalita' : tIGF.dir < 0 ? ' in calo' : ''}: ${da_a(tIGF, 0)} ng/ml`,
     x: 'Nella malattia critica l\'IGF-1 è basso (resistenza al GH nella fase acuta, ipo-somatotropismo nella fase prolungata). Una risalita è coerente con il recupero dell\'asse e della capacità anabolica, ma nessuna soglia o azione basata sull\'IGF-1 è validata.',
     adv: 'Annota l\'andamento come contesto: non modificare la dose di nutrienti in base all\'IGF-1 da solo; leggilo insieme a PCR e UCR.',
     why: 'Il GH stimola la produzione di IGF-1 e l\'anabolismo; nel critico la sua azione è bloccata, quindi un IGF-1 che risale suggerisce la ripresa dell\'asse.', ev: 'Revisione fisiopatologica', f: 'Molto bassa', src: ['vdb16'] });
 
   // --- REE misurato ---
-  if (tREE) add({ tone: 'info', t: `REE misurato ${tREE.dir > 0 ? 'in aumento' : tREE.dir < 0 ? 'in calo' : 'stabile'}: ${da_a(tREE, 0)} kcal`,
+  if (tREE) add({ tone: 'info', t: `REE misurato${tREE.dir > 0 ? ' in aumento' : tREE.dir < 0 ? ' in calo' : ''}: ${da_a(tREE, 0)} kcal`,
     x: 'In ricovero prolungato la spesa energetica media sale fino a circa il giorno 10 e poi declina (andamento bifasico); esistono traiettorie ipo-, normo- e ipermetaboliche, quindi una prescrizione fissa diventa presto inadeguata.',
     adv: tREE.dir === 0 ? 'Ripeti la calorimetria se il quadro clinico cambia (nuova infezione, febbre, sedazione, ipotermia).' : 'L\'obiettivo energetico del consiglio di oggi si calcola sul REE di riferimento; ripeti la misura ai cambi di fase.',
     why: 'La spesa energetica segue l\'intensità della risposta di stress e la massa metabolicamente attiva: sale con l\'ipermetabolismo iniziale e cala con la perdita di massa e la risoluzione dello stress.', ev: EV.OSS, f: 'Bassa', src: ['oosterveld26', 'wischmeyer23'] });
@@ -906,7 +908,7 @@ function trendAdvice(p) {
       x: 'La review 2026 elenca iperglicemia grave, calo del fosforo e feeding intolerance tra i segnali di deterioramento metabolico dopo un\'escalation. Non c\'è una soglia validata.',
       adv: 'Controlla glicemie e fosforo: l\'avanzamento potrebbe essere troppo rapido per la fase.',
       why: 'L\'apporto in eccesso rispetto alla capacità di utilizzo aumenta la glicemia e il fabbisogno di insulina, segno di insulino-resistenza.', ev: EV.RIC, f: 'Molto bassa', src: ['vanzanten26'] });
-    else if (tIns.dir < 0 && tKcal.dir >= 0) add({ tone: 'ok', t: `Fabbisogno insulinico in calo con apporto stabile o in aumento: ${da_a(tIns, 0)} UI/die`,
+    else if (tIns.dir < 0 && tKcal.dir >= 0) add({ tone: 'ok', t: `Fabbisogno insulinico in calo (apporto ${variazione(tKcal)}): ${da_a(tIns, 0)} UI/die`,
       x: 'Un\'insulino-resistenza che migliora mentre l\'apporto non cala è coerente con la transizione verso la stabilità metabolica.', adv: 'Segnale favorevole: continua a controllare le glicemie.',
       why: 'Con la riduzione dello stress e dell\'infiammazione il tessuto risponde meglio all\'insulina.', ev: EV.RIC, f: 'Molto bassa', src: ['vanzanten26'] });
   }
@@ -937,7 +939,7 @@ function trendAdvice(p) {
   if (noti >= 2) {
     const nbOk = !tNB || tNB.dir > 0 || tNB.b[1] > -5, uOk = !tU || tU.dir <= 0, pOk = !tPCR || tPCR.dir <= 0;
     const uUp = tU && tU.dir > 0, pUp = tPCR && tPCR.dir > 0, nbDown = tNB && tNB.dir < 0;
-    const quadri = `Bilancio azotato ${freccia(tNB)}, UCR ${freccia(tU)}, PCR ${freccia(tPCR)}${phDrop ? ', fosforo in calo' : ''}.`;
+    const quadri = [['Bilancio azotato', tNB, 1, ' g N/die'], ['UCR', tU], ['PCR', tPCR]].filter(q => q[1]).map(([nome, t, dec, u]) => `${nome} ${variazione(t, dec)}${u || ''}`).join(', ') + (phDrop ? ', fosforo in calo' : '') + '.';
     const cons = `Energia: «${dec.energia.titolo}». Proteine: «${dec.proteine.titolo}».`;
     let q;
     if ((uUp && pUp) || (phDrop && (uUp || pUp)) || (nbDown && pUp))
@@ -1252,17 +1254,17 @@ function tabGrafici(p) { return chartCards(p); }
 // Scheda Tendenze: tabella degli andamenti + consigli di comportamento ancorati agli articoli
 function tabTendenze(p) {
   if (dayNums(p).length < 2) return '<p class="muted">Servono almeno due giornate con dati per leggere un andamento.</p>';
-  const defs = [['Bilancio azotato', 1, (d, c) => c.nb, S('nb_delta')], ['BUN/Cr', 1, (d, c) => c.bunCr], ['Urea (mg/dl)', 0, (d, c) => c.ureaP],
+  const defs = [['Bilancio azotato', 1, (d, c) => c.nb, S('nb_delta'), 1], ['BUN/Cr', 1, (d, c) => c.bunCr], ['Urea (mg/dl)', 0, (d, c) => c.ureaP],
     ['PCR (mg/L)', 0, d => d.pcr], ['IGF-1 (ng/ml)', 0, d => d.igf1], ['Fosforo (mg/dl)', 1, d => d.p],
     ['REE misurato (kcal)', 0, (d, c) => c.refOggi ? c.refKcal : null], ['Energia / REE (%)', 0, (d, c) => c.pctRee],
-    ['Proteine (g/kg)', 2, (d, c) => c.protKg, 0.2], ['Insulina (UI/die)', 0, d => d.ins]];
-  const righe = defs.map(([nome, dec, f, sg]) => {
+    ['Proteine (g/kg)', 2, (d, c) => c.protKg, 0.2, 2], ['Insulina (UI/die)', 0, d => d.ins]];
+  const righe = defs.map(([nome, dec, f, sg, diff]) => {
     const t = tendenza(serie(p, f), sg);
-    return t ? `<tr><td>${nome}</td><td>${fmt(t.a[1], dec)}</td><td>${fmt(t.b[1], dec)}</td><td>${freccia(t)}</td><td>${t.a[0]}–${t.b[0]}</td></tr>` : '';
+    return t ? `<tr><td>${nome}</td><td>${fmt(t.a[1], dec)}</td><td>${fmt(t.b[1], dec)}</td><td>${variazione(t, diff)}</td><td>${t.a[0]}–${t.b[0]}</td></tr>` : '';
   }).join('');
   const cards = trendAdvice(p).map(insightHtml).join('');
-  return `<div class="card scroll"><table><thead><tr><th>Indicatore</th><th>Prima</th><th>Ora</th><th></th><th>Giorni</th></tr></thead><tbody>${righe}</tbody></table>
-      <div class="hint">Confronto tra il primo e l'ultimo dei ${S('trend_finestra')} valori più recenti. ▲ aumento, ▼ calo, = stabile (variazione entro ±${S('trend_pct')}%; bilancio azotato ±${S('nb_delta')} g N/die; proteine ±0,2 g/kg). Soglie operative dell'app, modificabili in Parametri.</div></div>
+  return `<div class="card scroll"><table><thead><tr><th>Indicatore</th><th>Prima</th><th>Ora</th><th title="Variazione">Δ</th><th>Giorni</th></tr></thead><tbody>${righe}</tbody></table>
+      <div class="hint">Confronto tra il primo e l'ultimo dei ${S('trend_finestra')} valori più recenti. Δ è la variazione: in percentuale; per bilancio azotato (g N/die) e proteine (g/kg) è la differenza. Sul consiglio di oggi pesa solo oltre ±${S('trend_pct')}% (bilancio azotato ±${S('nb_delta')} g N/die; proteine ±0,2 g/kg; per il fosforo vale un calo di 0,5 mg/dl): soglie dell'app, modificabili in Parametri.</div></div>
     <h2>Consigli sull'andamento</h2>${cards || '<p class="muted">Nessun andamento rilevante con i dati inseriti.</p>'}
     <div class="note">Se salire, mantenere o ridurre lo propone solo il «Consiglio di oggi» del Cruscotto, che mette insieme questi andamenti con fase, fosforo, tolleranza ed eventi. Sono indicazioni per ragionare sul singolo paziente, ricavate dagli studi della tua cartella: nessuno è un algoritmo validato e la maggior parte ha forza di evidenza bassa. La decisione resta clinica.</div>`;
 }

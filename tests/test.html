@@ -426,7 +426,7 @@ async function run() {
     const A1 = W.trendAdvice(fav), A2 = W.trendAdvice(sfav), A3 = W.trendAdvice(prec);
     const q1 = A1.find(x => x.quadro), q2 = A2.find(x => x.quadro);
     log(q1 && q1.tone === 'ok' && q1.t.includes('favorevole'), 'scenario 1: quadro d\'insieme favorevole (' + (q1 && q1.t) + ')');
-    log(A1.some(x => x.t.startsWith('Bilancio azotato in miglioramento')) && A1.some(x => x.t.startsWith('PCR in calo')) && A1.some(x => x.t.startsWith('UCR stabile')), 'scenario 1: BA migliora, PCR cala, UCR stabile');
+    log(A1.some(x => x.t.startsWith('Bilancio azotato in miglioramento')) && A1.some(x => x.t.startsWith('PCR in calo')) && A1.some(x => x.t.startsWith('UCR: 23,3 → 22,2 (-5%')), 'scenario 1: BA migliora, PCR cala, UCR con la sua variazione (-5%)');
     log(q2 && q2.tone === 'bad' && q2.t.includes('resistenza anabolica'), 'scenario 2: quadro d\'insieme sfavorevole (' + (q2 && q2.t) + ')');
     log(A2.some(x => x.t.startsWith('Ipofosfatemia da rialimentazione') && x.tone === 'bad'), 'scenario 2: calo del fosforo 3,4→1,8 = ipofosfatemia da rialimentazione');
     log(A2.some(x => x.t.startsWith('UCR in aumento dopo un aumento delle proteine')), 'scenario 2: UCR sale dopo aumento delle proteine');
@@ -437,7 +437,7 @@ async function run() {
     log(A2.every(x => x.adv && x.why && x.ev && x.f && x.src.length && x.src.every(k => W.eval('REFS')[k])), 'ogni consiglio ha: cosa fare, perché, evidenza, forza e fonti esistenti');
     log(W.trendAdvice(mk('x', { 1: { prot: 50 } })).length === 0, 'con una sola giornata nessun consiglio di tendenza');
     // tendenza: soglia di "stabile" e finestra
-    log(W.tendenza([[1, 100], [2, 105]]).dir === 0 && W.tendenza([[1, 100], [2, 120]]).dir === 1 && W.tendenza([[1, 100], [2, 80]]).dir === -1, 'tendenza: ±10% = stabile, +20% sale, −20% scende');
+    log(W.tendenza([[1, 100], [2, 105]]).dir === 0 && W.tendenza([[1, 100], [2, 120]]).dir === 1 && W.tendenza([[1, 100], [2, 80]]).dir === -1, 'tendenza: entro ±10% non pesa, +20% sale, −20% scende');
     W.location.hash = '#/p/tr2/tendenze'; await sleep(150);
     log(all(W, '.bnav a:not(.x)').length === 5 && all(W, '.bnav a.on').length === 1 && txt(W, '.bnav a.on').includes('Esami'), 'vecchio indirizzo «tendenze» → pagina Esami, barra con la voce attiva');
     log(all(W, 'tbody tr').length >= 8 && all(W, 'details.ins').length >= 8 && !/NaN|undefined/.test(txt(W, '#view')), 'scheda Tendenze: tabella (' + all(W, 'tbody tr').length + ' righe) e ' + all(W, 'details.ins').length + ' consigli, senza NaN');
@@ -650,7 +650,7 @@ async function run() {
     const caCru = q => new DOMParser().parseFromString(v1_NT.cruscotto(q), 'text/html').body.textContent;
     log(caDaFare(caR) && !caDaFare(caG) && caCru(caR).includes('da ripetere') && !caCru(caG).includes('da ripetere'), 'calorimetria: «da ripetere» tra le misure da fare e nel Cruscotto, solo se la misura non è affidabile');
     const ca3 = caT('ca8', { 3: { vo2: 250, vco2: 200, temp: 37 }, 7: { vo2: 300, vco2: 240, temp: 38 } });
-    log(ca3.includes('Una per una (2)') && ca3.includes('in aumento') && ca3.includes('Temperatura max') && ca3.includes('VO₂ e VCO₂') && !/NaN|undefined|Infinity/.test(ca3), 'calorimetria: confronto tra due misure con ciò che è cambiato, grafici degli scambi gassosi');
+    log(ca3.includes('Una per una (2)') && /\+[\d.]+ kcal \(\+\d+%\) rispetto al giorno 3\./.test(ca3) && ca3.includes('Temperatura max') && ca3.includes('VO₂ e VCO₂') && !/NaN|undefined|Infinity/.test(ca3), 'calorimetria: confronto tra due misure con ciò che è cambiato, grafici degli scambi gassosi');
     log(v1_NT.CAL.every(b => b[1].every(r => ['fonte', 'app', 'mis'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.CAL_DIFF.length === 4, 'calorimetria: ogni regola ha etichetta e fonti presenti nei riferimenti');
     W.location.hash = '#/p/demo-sah/calorimetria'; await sleep(300);
     log(['REE di riferimento', 'Obiettivo di oggi', 'Traiettoria del dispendio', 'Una per una (3)', 'Scarica il PDF', 'Regole e fonti', 'Procedure (protocollo di misura)'].every(x => txt(W, '#view').includes(x)) && !!W.document.querySelector('#view .chart svg circle') && !!W.document.querySelector('#view a[href="#/p/demo-sah/d/14"]') && !/NaN|undefined/.test(txt(W, '#view')), 'calorimetria: riferimento di oggi, obiettivo, grafico, misure, foglio operativo, procedure e fonti');
@@ -702,6 +702,18 @@ async function run() {
     log(!!coAcuta && coAcuta.x.includes('ancora in fase acuta'), 'consigli: la fase calcolata (non scritta a mano) viene riconosciuta come acuta');
     W.location.hash = '#/p/demo-sah/esami'; await sleep(300);
     log(txt(W, '#view').includes('Consiglio di oggi: Energia: «') && txt(W, '#view').includes('lo propone solo il «Consiglio di oggi»'), 'consigli: la pagina Esami rimanda al consiglio di oggi');
+
+    // variazioni: mai «stabile», sempre il valore della variazione
+    const vaNo = /\bstabil(e|mente)\b/i; let vaTutte = [];
+    for (let n = 2; n <= 14; n++) {
+      const p = JSON.parse(JSON.stringify(coP)); for (const g of Object.keys(p.days)) if (+g > n) delete p.days[g];
+      const dec = v1_NT.decisione(p, n, p.days[n]), tr = W.trendAdvice(p);
+      vaTutte = vaTutte.concat(tr.map(x => x.t), tr.filter(x => x.quadro).map(x => x.x), dec.energia.motivi.concat(dec.proteine.motivi, v1_NT.marcatori(p, n, p.days[n])).map(m => m.t));
+    }
+    log(!vaTutte.some(t => vaNo.test(t)) && vaTutte.some(t => /^PCR in calo, -\d+% \(/.test(t)), `variazioni: nessuna voce dice «stabile» (${vaTutte.length} controllate)`);
+    log(W.eval("variazione(tendenza([[1, 100], [2, 105]]))") === '+5%' && W.eval("variazione({ delta: -0.04, rel: null }, 1)") === '0,0' && W.eval("variazione(tendenza([[1, -8], [2, -4]], 2), 1)") === '+4,0', 'variazioni: percentuale con il segno, differenza per il bilancio azotato, niente «-0»');
+    const vaTab = [...W.document.querySelectorAll('#view table')].find(t => t.textContent.includes('Δ'));
+    log(!!vaTab && /[+-]\d+%/.test(vaTab.textContent) && !/[▲▼]/.test(vaTab.textContent), 'variazioni: la tabella delle tendenze ha la colonna Δ');
     // pagina Nutrizione fornita del paziente simulato
     const v2_st = v1_NT.nutrStat(DB().patients[0]);
     log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');
