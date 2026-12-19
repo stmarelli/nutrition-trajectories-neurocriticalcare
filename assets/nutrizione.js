@@ -28,7 +28,7 @@
     const sosp = u3.filter(r => pos(r.d.sosp_h)), motivi = {};
     for (const r of sosp) for (const m of String(r.d.sosp_m || '').split(',').filter(Boolean)) motivi[m] = (motivi[m] || 0) + 1;
     const avvio = R.find(r => pos(r.d.kcal));
-    return { R, T, cumE, cumF, cumP, sE, sF, sP, bassi, avvio: avvio ? avvio.g : null, rampa: R.length ? NT.rampa(p, R[R.length - 1].g, R[R.length - 1].c) : null,
+    return { R, T, cumE, cumF, cumP, sE, sF, sP, bassi, avvio: avvio ? avvio.g : null, tp: R.length ? NT.targetProt(p, R[R.length - 1].g, R[R.length - 1].d) : null, rampa: R.length ? NT.rampa(p, R[R.length - 1].g, R[R.length - 1].c) : null,
       rP: uP.length ? sum(uP.map(r => r.d.kcal)) / sum(uP.map(r => r.d.kcal_presc)) * 100 : null, nP: uP.length,
       rPp: uPp.length ? sum(uPp.map(r => r.d.prot)) / sum(uPp.map(r => r.d.prot_presc)) * 100 : null,
       sospH: sosp.length ? sum(sosp.map(r => r.d.sosp_h)) : null, motivi };
@@ -127,11 +127,11 @@
     if (quota != null && quota >= 10) add('info', 'Energia non nutrizionale', `Il ${fmt(quota)}% dell'energia di oggi (${fmt(c.kcalNonNutr)} kcal) viene da propofol, glucosio o citrato: se cambiano, ricalcola l'apporto nutrizionale.`);
     if (prev && Math.abs(c.kcalNonNutr - prev.c.kcalNonNutr) >= 100) add('todo', 'L\'energia non nutrizionale è cambiata', `Da ${fmt(prev.c.kcalNonNutr)} a ${fmt(c.kcalNonNutr)} kcal rispetto a ieri (propofol, glucosio, citrato): adegua la nutrizione per non sotto o sovra-alimentare.`);
     if (st.bassi >= 3) add(st.bassi >= 5 ? 'todo' : 'info', `${st.bassi} giorni sotto il 50% del REE`, st.bassi >= 5 ? 'Dopo 5 giorni con meno del 50% del fabbisogno il rischio di rialimentazione è alto (criteri ASPEN, come nel protocollo): risali lentamente, con tiamina ed elettroliti.' : 'Se l\'apporto resta così basso per 5 giorni, scatta il rischio di rialimentazione: valuta se è ancora voluto.');
-    if (T && c.protKg != null) {
-      const [a, b] = T.prot;
-      if (c.protKg < a - 0.05) add('info', 'Proteine sotto il target del profilo', `${fmt(c.protKg, 2)} g/kg contro ${fmt(a, 1)}${a !== b ? '–' + fmt(b, 1) : ''} g/kg del profilo: in fase acuta l'avanzamento dipende da tolleranza, UCR e bilancio azotato (vedi Cruscotto).`);
-      else if (c.protKg > b + 0.05) add('info', 'Proteine sopra il target del profilo', `${fmt(c.protKg, 2)} g/kg contro ${fmt(a, 1)}${a !== b ? '–' + fmt(b, 1) : ''} g/kg del profilo.`);
-      else add('ok', 'Proteine nel target del profilo', `${fmt(c.protKg, 2)} g/kg (profilo ${fmt(a, 1)}${a !== b ? '–' + fmt(b, 1) : ''} g/kg).`);
+    if (st.tp && st.tp.prot && c.protKg != null) {
+      const [a, b] = st.tp.prot, nome = st.tp.nome, di = st.tp.crrt ? 'in CRRT' : 'del profilo';
+      if (c.protKg < a - 0.05) add('info', `Proteine sotto il ${nome}`, `${fmt(c.protKg, 2)} g/kg contro ${fmt(a, 1)}${a !== b ? '–' + fmt(b, 1) : ''} g/kg ${di}: in fase acuta l'avanzamento dipende da tolleranza, UCR e bilancio azotato (vedi Cruscotto).`);
+      else if (c.protKg > b + 0.05) add('info', `Proteine sopra il ${nome}`, `${fmt(c.protKg, 2)} g/kg contro ${fmt(a, 1)}${a !== b ? '–' + fmt(b, 1) : ''} g/kg ${di}.`);
+      else add('ok', `Proteine nel ${nome}`, `${fmt(c.protKg, 2)} g/kg (${st.tp.crrt ? 'CRRT' : 'profilo'} ${fmt(a, 1)}${a !== b ? '–' + fmt(b, 1) : ''} g/kg).`);
     }
     if (st.cumE.length >= 3) {
       const nE = st.cumE.length, fase = st.cumF.length ? ` Rispetto all'obiettivo di fase: ${fmt(st.sF)} kcal.` : '';

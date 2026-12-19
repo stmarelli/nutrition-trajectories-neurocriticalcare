@@ -100,7 +100,7 @@
       else add('ins', 'Insulina', 'R', null, 'un solo valore: serve un secondo per il trend');
     } else add('ins', 'Insulina', 'R', null, 'non inserita');
     // bilancio azotato
-    const nbOggi = derived(p, d).nb, tN = tendenza(serieOggi(p, n, d, (x, y) => y.nb), S('nb_delta'));
+    const nbOggi = derived(p, d).nbUso, tN = tendenza(serieOggi(p, n, d, (x, y) => y.nbUso), S('nb_delta'));
     if (nbOggi == null) add('nb', 'Bilancio azotato', 'R', null, 'non calcolabile');
     else if (tN && fresco(tN) && tN.dir < 0) add('nb', 'Bilancio azotato', 'R', 'peggio', `in peggioramento (${fmt(tN.a[1], 1)} → ${fmt(tN.b[1], 1)} g N/die)`);
     else if (tN && fresco(tN) && tN.dir > 0) add('nb', 'Bilancio azotato', 'R', 'ok', `in miglioramento (${fmt(tN.a[1], 1)} → ${fmt(tN.b[1], 1)} g N/die)`);
@@ -264,12 +264,20 @@
     return { giorno: step.b.g, da: { kcal: base.c.kcalTot, prot: base.c.protKg }, a: { kcal: step.b.c.kcalTot, prot: step.b.c.protKg }, kUp: step.kUp, pUp: step.pUp, items, esito, dopo };
   };
 
+  // Target proteico del giorno: con CRRT in fase subacuta o di recupero vale quello del protocollo (6.12), altrimenti quello del profilo.
+  // Il protocollo lo scrive per l'insufficienza renale cronica: applicarlo al danno acuto è una scelta dell'app.
+  NT.targetProt = function (p, n, d, st) {
+    const s = st || NT.stato(p, n, d), T = targets(p);
+    const crrt = d.crrt === 'Sì' && !s.rientro && (s.fase === 1 || s.fase === 2);
+    return crrt ? { crrt, nome: 'target in CRRT', prot: [1.8, 2.5] } : { crrt, nome: 'target del profilo', prot: T ? T.prot : null };
+  };
+
   /* ---------- Decisione su energia e proteine ---------- */
   NT.decisione = function (p, n, d) {
     const c = derived(p, d), T = targets(p), st = NT.stato(p, n, d), sug = st.sug, fase = st.fase;
     const sr = f => serieOggi(p, n, d, f);
     const tPCR = tendenza(sr(x => x.pcr)), tU = tendenza(sr((x, cc) => cc.bunCr)), tUrea = tendenza(sr((x, cc) => cc.ureaP));
-    const tNB = tendenza(sr((x, cc) => cc.nb), S('nb_delta')), tProt = tendenza(sr((x, cc) => cc.protKg), 0.2);
+    const tNB = tendenza(sr((x, cc) => cc.nbUso), S('nb_delta')), tProt = tendenza(sr((x, cc) => cc.protKg), 0.2);
     const ph = sr(x => x.p).slice(-2), phDrop = ph.length === 2 && ph[1][0] - ph[0][0] <= 2 && ph[0][1] - ph[1][1] >= 0.5;
     const gi = giInt(d), giDati = d.grv != null || d.vomito != null || d.diarrea != null || d.distens != null;
     const tol = NT.tolleranza(d, c), lt = NT.livelloTollerato(p, n, d), gr = NT.gradino(p, n, d);
@@ -307,12 +315,12 @@
       : { tipo: 'vai', t: `UCR ${tU.dir < 0 ? 'in calo, ' : ''}${variazione(tU)} (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})` });
     if (ureaDoppia) mP.push({ tipo: 'stop', t: 'Urea più che raddoppiata' });
     let riduciP = false;
-    if (c.nb != null) {
-      if (c.nb > 3) { riduciP = true; mP.push({ tipo: 'stop', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (> +3): riduci le proteine (protocollo)` }); }
+    if (c.nbUso != null) {
+      if (c.nbUso > 3) { riduciP = true; mP.push({ tipo: 'stop', t: `Bilancio azotato ${fmt(c.nbUso, 1)} g N/die (> +3): riduci le proteine (protocollo)` }); }
       else if (tNB && tNB.dir > 0) mP.push({ tipo: 'vai', t: `Bilancio azotato in miglioramento, ${variazione(tNB, 1)} (${fmt(tNB.a[1], 1)} → ${fmt(tNB.b[1], 1)})` });
-      else if (c.nb <= -5) mP.push({ tipo: 'info', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die: catabolismo ${nbCat(c.nb)}` });
-      else mP.push({ tipo: 'vai', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (≥ −5)` });
-    } else mP.push({ tipo: 'info', t: 'Bilancio azotato non calcolabile: servono urea urinaria, diuresi e urea plasmatica' });
+      else if (c.nbUso <= -5) mP.push({ tipo: 'info', t: `Bilancio azotato ${fmt(c.nbUso, 1)} g N/die: catabolismo ${nbCat(c.nbUso)}` });
+      else mP.push({ tipo: 'vai', t: `Bilancio azotato ${fmt(c.nbUso, 1)} g N/die (≥ −5)` });
+    } else mP.push({ tipo: 'info', t: c.nb != null ? 'Bilancio azotato non usato: in CRRT senza urea e volume dell\'effluente è sovrastimato' : 'Bilancio azotato non calcolabile: servono urea urinaria, diuresi e urea plasmatica' });
 
     // ---------- energia ----------
     const pctObj = NT.pctFase(fase, st.rientro), ref = c.refKcal;
@@ -335,10 +343,12 @@
     if (ramp && !grave && !en.rampa) en.testo = `${en.testo.trim()} Rischio di rialimentazione ${ramp.level}: oggi non oltre ${tetto}.`;
 
     // ---------- proteine ----------
-    const tgt = T ? T.prot : null, aTarget = tgt && c.protKg != null && c.protKg >= tgt[1] - 0.05;
+    // in CRRT basta essere nell'intervallo (da 1,8): l'app non spinge verso 2,5
+    const tp = NT.targetProt(p, n, d, st), tgt = tp.prot, aTarget = !!tgt && c.protKg != null && c.protKg >= tgt[tp.crrt ? 0 : 1] - 0.05;
     const lit = fase >= 0 ? [[0.4, 0.8], [0.8, 1.0], [1.0, 1.2]][fase] : null, lit2 = fase >= 0 ? [[0.2, 0.6], [0.8, 1.0], [1.0, 1.2]][fase] : null;
-    const rif = `${tgt ? `target del profilo ${tgt[0] === tgt[1] ? fmt(tgt[0], 1) : fmt(tgt[0], 1) + '–' + fmt(tgt[1], 1)} g/kg (protocollo)` : 'profilo di rischio non completato'}${lit ? `; letteratura per la fase ≈ ${fmt(lit[0], 1)}–${fmt(lit[1], 1)} g/kg (van Zanten 2026) e ${fmt(lit2[0], 1)}–${fmt(lit2[1], 1)} g/kg (Stoppe, Lee, Arabi 2026), illustrativi e non validati` : ''}`;
+    const rif = `${tgt ? `${tp.nome} ${tgt[0] === tgt[1] ? fmt(tgt[0], 1) : fmt(tgt[0], 1) + '–' + fmt(tgt[1], 1)} g/kg (protocollo${tp.crrt ? ' 6.12' : ''})` : 'profilo di rischio non completato'}${lit ? `; letteratura per la fase ≈ ${fmt(lit[0], 1)}–${fmt(lit[1], 1)} g/kg (van Zanten 2026) e ${fmt(lit2[0], 1)}–${fmt(lit2[1], 1)} g/kg (Stoppe, Lee, Arabi 2026), illustrativi e non validati` : ''}`;
     const capAKI = d.aki === 'Sì, senza CRRT' && d.crrt !== 'Sì';
+    if (tp.crrt) mP.push({ tipo: 'info', t: 'CRRT: target 1,8–2,5 g/kg/die (protocollo 6.12, scritto per l\'insufficienza renale cronica); van Zanten 2026 non raccomanda un aumento automatico' });
     if (capAKI) mP.push({ tipo: 'stop', t: 'AKI senza CRRT: proteine non oltre 0,8 g/kg/die (Stoppe, Lee, Arabi 2026)' });
     // Perché si torna indietro e quale livello indicare: se urea o UCR salgono dopo più proteine, il riferimento sono le proteine di prima dell'aumento
     const perche = st.rientro ? 'Rientro in fase acuta: la review 2026 propone il ritorno all\'ultima esposizione tollerata (ipotesi di ricerca).'
@@ -352,16 +362,16 @@
     else if (st.rientro && lt && lt.oggi) pr = { az: 'mantieni', tone: 'warn', titolo: 'Rientro: non avanzare', testo: `Rientro in fase acuta: non aumentare le proteine finché il quadro non migliora in modo sostenuto. Riferimenti: ${rif}.` };
     else if (st.rientro || ureaDoppia || ucrTardi) pr = { az: 'riduci', tone: 'warn', titolo: 'Torna all\'ultimo livello tollerato', testo: `${perche}${livP} Riferimenti: ${rif}.` };
     else if (stop(mP) || nVai(mP) < 2) pr = { az: 'mantieni', tone: stop(mP) ? 'warn' : 'info', titolo: 'Mantieni, non salire', testo: (stop(mP) ? 'Ci sono segnali che sconsigliano di aumentare le proteine.' : 'I segnali favorevoli non bastano ancora per aumentare.') + (ucrDopoProt && n <= 10 ? ' L\'UCR sale dopo un aumento proteico, ma fino al giorno 10 sale anche per la fase acuta (Paulus 2025): mantieni e ricontrolla urea e creatinina.' : '') + ` Riferimenti: ${rif}.` };
-    else if (aTarget) pr = { az: 'mantieni', tone: 'ok', titolo: 'Sei già al target del profilo', testo: `Proteine ${fmt(c.protKg, 2)} g/kg. Riferimenti: ${rif}.` };
-    else pr = { az: 'sali', tone: 'ok', titolo: 'Puoi salire verso il target', testo: `Aumenta a gradini (per l'app un'escalation è un aumento ≥ 0,2 g/kg) e ricontrolla urea, UCR e bilancio dopo ogni passo; dopo il giorno 7, con bilancio moderato–severo, il protocollo porta al target o fino a 1,5 g/kg se tollerato. Riferimenti: ${rif}.` };
+    else if (aTarget) { const oltre = tp.crrt && c.protKg > tgt[1] + 0.05; pr = { az: 'mantieni', tone: oltre ? 'warn' : 'ok', titolo: !tp.crrt ? 'Sei già al target del profilo' : oltre ? 'Sopra 2,5 g/kg: non salire' : 'Sei già nel target in CRRT', testo: `Proteine ${fmt(c.protKg, 2)} g/kg.${tp.crrt && !oltre ? ' Raggiunto il limite inferiore, l\'app non spinge verso 2,5.' : ''} Riferimenti: ${rif}.` }; }
+    else pr = { az: 'sali', tone: 'ok', titolo: 'Puoi salire verso il target', testo: `Aumenta a gradini (per l'app un'escalation è un aumento ≥ 0,2 g/kg) e ricontrolla urea, UCR e bilancio dopo ogni passo${tp.crrt ? '; in CRRT per il bilancio servono urea e volume dell\'effluente' : '; dopo il giorno 7, con bilancio moderato–severo, il protocollo porta al target o fino a 1,5 g/kg se tollerato'}. Riferimenti: ${rif}.` };
 
     const mancano = sug.mancano.slice();
     if (!tPCR && !mancano.includes('PCR')) mancano.push('PCR di almeno due giorni');
     if (!tU) mancano.push('urea e creatinina di almeno due giorni');
-    if (c.nb == null) mancano.push('dati del bilancio azotato');
+    if (c.nbUso == null) mancano.push(c.nb != null ? 'urea e volume dell\'effluente CRRT' : 'dati del bilancio azotato');
     if (!c.refMeasured) mancano.push('REE misurato (calorimetria o VO₂/VCO₂)');
     if (tol.tier == null) mancano.push('insulina (UI/h massime) per la tolleranza metabolica');
-    return { fase, faseSug: sug.fase, st, sug, tol, lt, gr, energia: Object.assign(en, { motivi: mE }), proteine: Object.assign(pr, { motivi: mP }), obiettivo, rampa: ramp, mancano,
+    return { fase, faseSug: sug.fase, st, sug, tol, lt, gr, energia: Object.assign(en, { motivi: mE }), proteine: Object.assign(pr, { motivi: mP }), obiettivo, rampa: ramp, targetProt: tp, mancano,
       come: 'Le regole combinano la fase (tabella 3 di van Zanten 2026: avanzare solo dopo un miglioramento sostenuto, mantenere nell\'incertezza, tornare all\'ultimo livello tollerato con un deterioramento), l\'andamento di PCR, UCR e bilancio azotato, il fosforo (Lauwers 2025), la tolleranza metabolica da insulina e fosfato (Schmidbauer 2026), la tolleranza gastrointestinale, la risposta all\'ultimo aumento e gli obiettivi di fase: energia ≈70% del REE in fase acuta, poi 80–100% e 100% (protocollo di reparto e consenso 2023); proteine secondo il profilo di rischio del protocollo e gli intervalli illustrativi della letteratura. Sono indicazioni da ricontrollare ogni giorno: nessuna soglia è validata.',
       src: ['vanzanten26', 'stoppe26', 'stoppe24', 'schmidbauer26', 'wischmeyer23', 'protocollo', 'lauwers25', 'paulus25', 'zhu22', 'haines24', 'dewaele22', 'corso26neuro'] };
   };
@@ -399,7 +409,7 @@
     let bassi = 0; for (let i = r.length - 1; i >= 0; i--) { const c = derived(p, r[i][1]); if (c.pctRee != null && c.pctRee < 50) bassi++; else break; }
     if (bassi >= 5) add('todo', 'Apporto basso da ' + bassi + ' giorni: rischio di rialimentazione', 'Con meno del 50% del fabbisogno per più di 5 giorni il rischio è alto (criteri ASPEN): tiamina, elettroliti e risalita lenta.', ['protocollo']);
     add(dopo.some(([, dg]) => pos(dg.pcr)) ? 'ok' : 'todo', 'PCR e urea/creatinina come nuova linea di base', dopo.some(([, dg]) => pos(dg.pcr)) ? 'Disponibili dopo l\'evento.' : 'Servono per leggere la nuova traiettoria.', ['paulus25', 'merker20']);
-    add(dopoStretto.some(([g, dg]) => derived(p, dg).nb != null) ? 'ok' : 'todo', 'Bilancio azotato 24–48 h dopo il nuovo apporto', dopoStretto.some(([g, dg]) => derived(p, dg).nb != null) ? 'Calcolato dopo l\'evento.' : 'Ripetilo dopo ogni cambio di apporto proteico.', ['berger19']);
+    add(dopoStretto.some(([g, dg]) => derived(p, dg).nbUso != null) ? 'ok' : 'todo', 'Bilancio azotato 24–48 h dopo il nuovo apporto', dopoStretto.some(([g, dg]) => derived(p, dg).nbUso != null) ? 'Calcolato dopo l\'evento.' : 'Ripetilo dopo ogni cambio di apporto proteico.', ['berger19']);
     return { giorno: e, eventi: evs, ep: st.ep, items };
   };
 
@@ -420,7 +430,7 @@
     const finEco = FIN_ECO.slice(0, 2).find(([nome, lo, hi]) => hi >= n && !righe.some(([g, dg, c]) => g >= lo && g <= hi && isEco(dg, c)));
     if (finEco) out.push({ k: 'Ecografia muscolare', tone: finEco[1] - 1 <= n ? 'todo' : 'info', t: finEco[1] - 1 <= n ? `da eseguire: finestra ${finEco[0]}` : `prossima finestra ${finEco[0]}`, src: ['bode26', 'manuale'] });
     // esami e bilancio azotato
-    const ultNB = righe.filter(([g, dg, c]) => c.nb != null).map(r => r[0]).pop(), ultPCR = righe.filter(([g, dg]) => pos(dg.pcr)).map(r => r[0]).pop();
+    const ultNB = righe.filter(([g, dg, c]) => c.nbUso != null).map(r => r[0]).pop(), ultPCR = righe.filter(([g, dg]) => pos(dg.pcr)).map(r => r[0]).pop();
     out.push({ k: 'Bilancio azotato', tone: ultNB == null ? 'todo' : n - ultNB >= 7 ? 'todo' : 'ok', t: ultNB == null ? 'non ancora calcolato' : `ultimo al giorno ${ultNB}: ripeti 24–48 h dopo ogni cambio di apporto proteico e almeno ogni settimana`, src: ['berger19'] });
     out.push({ k: 'PCR, urea, creatinina', tone: ultPCR == null ? 'todo' : n - ultPCR >= 7 ? 'todo' : 'ok', t: ultPCR == null ? 'PCR non ancora inserita' : `ultima PCR al giorno ${ultPCR}: la traiettoria conta più del singolo valore`, src: ['paulus25', 'protocollo'] });
     return out;

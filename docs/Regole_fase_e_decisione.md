@@ -123,9 +123,11 @@ La pagina «Approccio nutrizionale» parte dalla decisione su energia e proteine
 
 **Rampa di rialimentazione.** Con rischio moderato o severo il «Consiglio di oggi» mette un tetto all'energia: 10 kcal/kg (moderato) o 5 (severo) per 48 ore, poi +33% del fabbisogno ogni 2 giorni, finché il tetto raggiunge il fabbisogno (al più tardi il giorno 7). Unisce la tabella 6.2 (10 kcal/kg per 48 ore) e il punto 6.3 (10–20 kcal/kg nelle prime 24 ore, 5 se severo, +33% ogni 1–2 giorni). Scelte dell'app: fabbisogno = REE di riferimento (25 kcal/kg senza misura), giorno 1 = primo giorno con energia da nutrizione inserita, calorie non nutrizionali comprese nel confronto, tolleranza di 0,5 kcal/kg.
 
+**Proteine in CRRT.** In fase subacuta e di recupero il target è 1,8–2,5 g/kg/die (protocollo 6.12) al posto di quello del profilo; raggiunto 1,8 l'app non spinge oltre, sopra 2,5 dice di non salire. In acuta e al rientro non cambia nulla. Il protocollo scrive quel target per l'insufficienza renale cronica: applicarlo al danno acuto è una scelta dell'app, e la review 2026 non raccomanda un aumento automatico. In CRRT senza urea e volume dell'effluente il bilancio azotato è sovrastimato: si mostra ma non guida il consiglio. Il deficit proteico cumulativo e la fascia nei grafici restano riferiti al profilo.
+
 **Vitamina D.** Si dosa dal giorno 15, poi ogni settimana (6.8 e indicatore di qualità), come in reparto; il punto 6.7 parla del giorno 21 nei pazienti a rischio.
 
-**Punti del protocollo da chiarire**, segnalati nella pagina e non risolti: proteine 1,8–2,5 g/kg/die in CRRT contro gli obiettivi di fase dell'app; durata della tiamina (giorno 7 contro 3–4 giorni); glutammina nel trauma contro le cautele della letteratura.
+**Punti del protocollo da chiarire**, segnalati nella pagina e non risolti: durata della tiamina (giorno 7 contro 3–4 giorni); glutammina nel trauma contro le cautele della letteratura.
 
 ## Cosa dosare e quando
 

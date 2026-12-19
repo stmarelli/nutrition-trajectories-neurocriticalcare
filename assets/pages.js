@@ -169,12 +169,12 @@
     const ul = (fn) => lastVal(p, fn), oggi = n;
     const pcrS = ser((x, y) => x.pcr), pcrPk = pcrS.length ? pcrS.reduce((m, q) => q[1] > m[1] ? q : m, pcrS[0]) : null, pcrL = pcrS.length ? pcrS[pcrS.length - 1] : null;
     const tol = dec.tol, nbL = ul((x, y) => y.nb), ucrL = ul((x, y) => y.bunCr), pcrLast = ul(x => x.pcr);
-    const protTone = c.protKg == null || !T ? 'info' : c.protKg >= T.prot[0] - 0.05 && c.protKg <= T.prot[1] + 0.05 ? 'ok' : 'warn';
+    const tgtP = dec.targetProt.prot, protTone = c.protKg == null || !tgtP ? 'info' : c.protKg >= tgtP[0] - 0.05 && c.protKg <= tgtP[1] + 0.05 ? 'ok' : 'warn';
     const reeL = ul((x, y) => y.refOggi ? y.refKcal : null), pred = 25 * c.cw;
     const rip = NT.calDaRipetere(p, n), reeRip = !!(reeL && rip && rip.g === reeL[0]);   // l'ultima misura non è affidabile
     const tiles = [
       tileF('Energia / REE', c.pctRee != null ? fmt(c.pctRee) + '%' : '–', `${fmt(c.kcalTot)} kcal · ${c.refLabel}`, c.pctRee == null ? 'info' : f === 0 ? (c.pctRee <= 75 ? 'ok' : 'warn') : c.pctRee >= 70 && c.pctRee <= 105 ? 'ok' : 'warn', ser((x, y) => y.pctRee), c.pctRee, n, oggi),
-      tileF('Proteine', c.protKg != null ? fmt(c.protKg, 2) + arrowOf(ser((x, y) => y.protKg)) : '–', `g/kg · ${fmt(d.prot)} g/die`, protTone, ser((x, y) => y.protKg), c.protKg != null && T ? c.protKg / T.prot[0] * 100 : null, n, oggi),
+      tileF('Proteine', c.protKg != null ? fmt(c.protKg, 2) + arrowOf(ser((x, y) => y.protKg)) : '–', `g/kg · ${fmt(d.prot)} g/die`, protTone, ser((x, y) => y.protKg), c.protKg != null && tgtP ? c.protKg / tgtP[0] * 100 : null, n, oggi),
       tileF('REE misurato', reeL ? fmt(reeL[1]) : '–', reeL ? `kcal/die · ${fmt(reeL[1] / c.cw, 1)} kcal/kg${c.rqMis != null ? ' · RQ ' + fmt(c.rqMis, 2) : ''}${reeRip ? ' · <b>da ripetere</b>' : ''}` : 'mai misurato: stima 25 kcal/kg', reeRip ? 'warn' : reeL ? 'ok' : 'info', ser((x, y) => y.refMeasured ? y.refKcal : null), null, reeL ? reeL[0] : null, oggi),
       tileF('Tolleranza metabolica', esc(tol.nome), tol.ih != null || tol.pm != null ? `${tol.ih != null ? fmt(tol.ih, 1) + ' UI/h' : 'insulina n.d.'}${tol.pm != null ? ' · P ' + fmt(tol.pm, 2) + ' mmol/L' : ''}` : 'inserisci insulina (UI/h) e fosforo', tol.tone, ser((x, y) => x.ins_h), null, n, oggi),
       tileF('Bilancio azotato', nbL ? fmt(nbL[1], 1) + arrowOf(ser((x, y) => y.nb)) : '–', nbL ? `g N/die · catabolismo ${nbCat(nbL[1])}` : 'dati insufficienti', !nbL ? 'info' : { normale: 'ok', lieve: 'warn', moderato: 'bad', severo: 'bad' }[nbCat(nbL[1])], ser((x, y) => y.nb), null, nbL ? nbL[0] : null, oggi),

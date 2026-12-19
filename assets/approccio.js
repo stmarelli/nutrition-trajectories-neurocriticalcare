@@ -55,7 +55,6 @@
 
   // Punti del protocollo che si contraddicono o non coincidono con la letteratura: segnalati, non risolti
   NT.APPR_CHIARIRE = [
-    'Proteine in CRRT: il protocollo indica 1,8–2,5 g/kg/die (6.12); in fase acuta o di rientro l\'app non spinge oltre gli obiettivi di fase (0,4–0,8 g/kg/die). La scelta è clinica.',
     'Tiamina: il protocollo arriva al giorno 7, la linea guida ESPEN sui micronutrienti riportata da de Man 2025 a 3–4 giorni.',
     'Glutammina: il protocollo la prevede nel politrauma e ESPEN 2023 nel trauma critico per via enterale (grado 0); Gunst 2018 e la rianalisi di REDOXS invitano alla cautela, soprattutto con insufficienza d\'organo e carico azotato alto.',
   ];
@@ -105,12 +104,12 @@
       : trauma ? stt('', 'Da valutare (trauma)', `Il protocollo e ESPEN 2023 la consentono nel trauma critico per via enterale: ${gl}, per 5 giorni (10–15 se ferite complesse). Il trauma cranico isolato è un\'estensione dello studio sul politrauma.`, ['Nessun segnale contrario tra AKI, SOFA, UCR e fase'])
       : stt('mute', 'Non raccomandata', 'Senza trauma critico né ustioni gravi ESPEN 2023 non raccomanda la glutammina aggiuntiva (R28, grado B).');
 
-    const tgt = T ? T.prot : null, sotto = tgt && c.protKg != null && c.protKg < tgt[0] - 0.05;
+    const tp = dec.targetProt, tgt = tp.prot, sotto = tgt && c.protKg != null && c.protKg < tgt[0] - 0.05;
     const stopP = dec.proteine.motivi.filter(m => m.tipo === 'stop').map(m => m.t).slice(0, 3);
     const abound = !ne ? stt('mute', 'Solo con la NE', 'Il protocollo prevede Abound quando il target proteico non è raggiunto con la NE.')
       : !tgt || c.protKg == null ? stt('mute', 'Dati mancanti', 'Servono il profilo di rischio (target proteico) e le proteine erogate.')
-      : !sotto ? stt('ok', 'Non serve', `Proteine ${fmt(c.protKg, 2)} g/kg: il target del profilo (${tgt[0] === tgt[1] ? fmt(tgt[0], 1) : fmt(tgt[0], 1) + '–' + fmt(tgt[1], 1)} g/kg) è raggiunto.`)
-      : dec.proteine.az === 'sali' && !capAKI ? stt('', 'Da valutare', `Proteine ${fmt(c.protKg, 2)} g/kg sotto il target del profilo e nessun segnale contrario: il protocollo prevede Abound. Dose: scheda tecnica del prodotto.`, contra.length ? ['Contiene glutammina: ' + contra.join(', ')] : [])
+      : !sotto ? stt('ok', 'Non serve', `Proteine ${fmt(c.protKg, 2)} g/kg: il ${tp.nome} (${tgt[0] === tgt[1] ? fmt(tgt[0], 1) : fmt(tgt[0], 1) + '–' + fmt(tgt[1], 1)} g/kg) è raggiunto.`)
+      : dec.proteine.az === 'sali' && !capAKI ? stt('', 'Da valutare', `Proteine ${fmt(c.protKg, 2)} g/kg sotto il ${tp.nome} e nessun segnale contrario: il protocollo prevede Abound. Dose: scheda tecnica del prodotto.`, contra.length ? ['Contiene glutammina: ' + contra.join(', ')] : [])
       : stt('bad', 'Sconsigliato oggi', 'Il motore delle proteine sconsiglia di aumentare oggi: l\'Abound aggiunge carico azotato (arginina e glutammina).', capAKI ? ['AKI senza CRRT: tetto 0,8 g/kg/die'].concat(stopP) : stopP);
     return { rialim, tiamina, elettroliti, vitamine, glutammina, abound };
   }

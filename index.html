@@ -540,6 +540,7 @@ function derived(p, d) {
   c.nEff = c.crrt && c.effOk ? d.eff_urea * 10 * d.eff_vol / 1000 * U2N : 0;
   if (c.nUrin != null) c.nOut = c.nUrin + c.nNonUreico + c.nAltreVie + c.nPool + c.nEff + (d.n_altro || 0);
   c.nb = c.nIn != null && c.nOut != null ? c.nIn - c.nOut : null;
+  c.nbUso = c.crrt && !c.effOk ? null : c.nb;   // in CRRT senza effluente il bilancio è sovrastimato: si mostra ma non guida i consigli
   c.protBal = c.nb != null ? c.nb * 6.25 : null;
 
   // Urea/creatinina: BUN/Cr (mg/dl) e rapporto molare urea/creatinina (mmol/L : mmol/L)
@@ -634,10 +635,11 @@ function insights(p, n, d) {
 
   // --- Proteine ---
   if (c.protKg != null) {
-    if (T) {
-      const [lo, hi] = T.prot, ok = c.protKg >= lo - 0.05 && c.protKg <= hi + 0.05;
-      add({ tone: ok ? 'ok' : 'info', t: `Proteine ${fmt(c.protKg, 2)} g/kg (target del tuo profilo: ${lo === hi ? fmt(lo, 1) : fmt(lo, 1) + '–' + fmt(hi, 1)} g/kg)`,
-        x: `Target iniziale dalla stratificazione NUTRIC${T.nutric.high ? ' alto' : ' basso'} × rischio di rialimentazione ${T.rf.level}. Dopo il giorno 7 il protocollo modula le proteine sul bilancio azotato (moderato-severo: target o fino a 1,5 g/kg se tollerato; lieve o in normalizzazione: mantenere). Se le calorie sono a regime ma le proteine no, il protocollo prevede l'integrazione proteica (Abound).`,
+    const tp = NT.targetProt(p, n, d);
+    if (tp.prot) {
+      const [lo, hi] = tp.prot, ok = c.protKg >= lo - 0.05 && c.protKg <= hi + 0.05;
+      add({ tone: ok ? 'ok' : 'info', t: `Proteine ${fmt(c.protKg, 2)} g/kg (${tp.crrt ? 'target in CRRT' : 'target del tuo profilo'}: ${lo === hi ? fmt(lo, 1) : fmt(lo, 1) + '–' + fmt(hi, 1)} g/kg)`,
+        x: tp.crrt ? 'Con CRRT in fase subacuta o di recupero vale il target del protocollo (6.12) al posto di quello del profilo di rischio. Il protocollo lo scrive per l\'insufficienza renale cronica: applicarlo al danno acuto è una scelta dell\'app.' : `Target iniziale dalla stratificazione NUTRIC${T.nutric.high ? ' alto' : ' basso'} × rischio di rialimentazione ${T.rf.level}. Dopo il giorno 7 il protocollo modula le proteine sul bilancio azotato (moderato-severo: target o fino a 1,5 g/kg se tollerato; lieve o in normalizzazione: mantenere). Se le calorie sono a regime ma le proteine no, il protocollo prevede l'integrazione proteica (Abound).`,
         why: 'Il fabbisogno proteico è legato alla proteolisi muscolare di stress, ma l\'utilizzo dell\'amminoacido assorbito dipende dalla fase e dalla perfusione splancnica: apportare più proteine di quante il paziente riesca a utilizzare aumenta ossidazione e urea senza sintesi proteica.',
         ev: EV.PROTO, f: 'Bassa', src: ['protocollo', 'heyland11'] });
     }
@@ -705,7 +707,7 @@ function insights(p, n, d) {
 
   // --- CRRT ---
   if (c.crrt) add({ tone: 'info', t: 'CRRT in corso: proteine e micronutrienti',
-    x: 'Il protocollo per il paziente in CRRT indica proteine 1,8–2,5 g/kg/die e reintegro di folati, B6, B1, selenio e magnesio. La review 2026 però avverte che nessun incremento numerico automatico è raccomandato per la RRT (framework di ricerca): i due indirizzi non coincidono. Il consenso 2023 segnala perdite significative di micronutrienti nel ~90% dei pazienti entro 5–7 giorni: valutare i livelli dopo il giorno 5–7 insieme alla PCR.',
+    x: 'Il protocollo per il paziente in CRRT indica proteine 1,8–2,5 g/kg/die e reintegro di folati, B6, B1, selenio e magnesio. La review 2026 però avverte che nessun incremento numerico automatico è raccomandato per la RRT (framework di ricerca): i due indirizzi non coincidono. Il «Consiglio di oggi» usa il target del protocollo in fase subacuta e di recupero. Il consenso 2023 segnala perdite significative di micronutrienti nel ~90% dei pazienti entro 5–7 giorni: valutare i livelli dopo il giorno 5–7 insieme alla PCR.',
     why: 'La CRRT rimuove amminoacidi, vitamine idrosolubili e oligoelementi nell\'effluente; l\'azoto ureico perso nell\'effluente va sommato al bilancio.',
     ev: EV.CONS, f: 'Molto bassa', src: ['protocollo', 'vanzanten26', 'wischmeyer23'] });
 
@@ -817,7 +819,7 @@ function trendAdvice(p) {
   const add = o => out.push(Object.assign(o, { tr: true }));
   // Se salire, mantenere o ridurre lo dice solo il consiglio di oggi: qui si legge l'andamento e che cosa controllare.
   const dec = NT.decisione(p, last, dL), instabile = dec.fase === 0;
-  const tNB = tendenza(serie(p, (d, c) => c.nb), S('nb_delta'));
+  const tNB = tendenza(serie(p, (d, c) => c.nbUso), S('nb_delta'));
   const tU = tendenza(serie(p, (d, c) => c.bunCr));
   const tUrea = tendenza(serie(p, (d, c) => c.ureaP));
   const tPCR = tendenza(serie(p, d => d.pcr));
@@ -856,11 +858,11 @@ function trendAdvice(p) {
       why: 'Il bilancio azotato somma ciò che entra e ciò che esce soprattutto come urea; un calo può dipendere sia da meno azoto in ingresso sia da più azoto in uscita da catabolismo muscolare.',
       ev: EV.REV, f: 'Bassa', src: ['zhu22', 'vanzanten26', 'protocollo'] });
     else if (v <= -5) {
-      const aTarget = T && cL.protKg != null && cL.protKg >= T.prot[1] - 0.05;
+      const tp = NT.targetProt(p, last, dL), aTarget = !!tp.prot && cL.protKg != null && cL.protKg >= tp.prot[tp.crrt ? 0 : 1] - 0.05;
       add({ tone: 'warn', t: `Bilancio azotato ancora negativo: ${arr} g N/die`,
         x: 'Un bilancio negativo che non migliora nel tempo si associa a esiti peggiori (dati osservazionali), ma in fase acuta parte della perdita non è comprimibile con la nutrizione (resistenza anabolica).',
-        adv: aTarget ? 'Le proteine sono già al massimo del target del profilo: la perdita residua riflette catabolismo poco comprimibile. Controlla energia (REE misurato), controllo glicemico, infiammazione (PCR) e mobilizzazione; non aumentare le proteine solo per correggere il numero.'
-          : 'Controlla erogato reale, energia, PCR e andamento di urea e UCR. Il protocollo, dopo il giorno 7 con bilancio moderato-severo, porta le proteine al target o fino a 1,5 g/kg se tollerato.',
+        adv: aTarget ? `Le proteine sono già ${tp.crrt ? 'nel target in CRRT' : 'al massimo del target del profilo'}: la perdita residua riflette catabolismo poco comprimibile. Controlla energia (REE misurato), controllo glicemico, infiammazione (PCR) e mobilizzazione; non aumentare le proteine solo per correggere il numero.`
+          : `Controlla erogato reale, energia, PCR e andamento di urea e UCR. ${tp.crrt ? 'In CRRT il target del protocollo è 1,8–2,5 g/kg.' : 'Il protocollo, dopo il giorno 7 con bilancio moderato-severo, porta le proteine al target o fino a 1,5 g/kg se tollerato.'}`,
         why: 'Nelle prime fasi la proteolisi è guidata dall\'infiammazione e dalla risposta endocrina di stress, non dalla carenza di substrato: la nutrizione la attenua solo in parte.',
         ev: EV.REV, f: 'Bassa', src: ['zhu22', 'kim20', 'protocollo', 'vanzanten26'] });
     } else add({ tone: 'ok', t: `Bilancio azotato: ${arr} g N/die`, x: v > 3 ? 'Il valore è sopra +3 g/die: il protocollo indica di ridurre l\'apporto proteico.' : 'Bilancio vicino alla parità: è l\'obiettivo del protocollo (in pari, fino a +3 g/die).',

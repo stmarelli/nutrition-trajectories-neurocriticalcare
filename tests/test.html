@@ -592,7 +592,7 @@ async function run() {
     log(v9_v.includes('Da valutare') && v9_v.includes('oltre il giorno 5') && !v9_v.includes('Da integrare') && v9_v.includes('Vitamina K: 1 fiala a settimana'), 'approccio: NE sotto obiettivo oltre il giorno 5 → «Da valutare» (il protocollo non dice come proseguire), vitamina K settimanale');
     log(!ap('ap9', {}).includes('Tiamina') && ap('ap9', {}).includes('Nessuna giornata registrata'), 'approccio: senza giornate invita a inserire la prima');
     const v9_ap = v1_NT.APPR, v9_REFS = W.eval('REFS');
-    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 3, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 3 punti del protocollo da chiarire');
+    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 2, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 2 punti del protocollo da chiarire');
     W.location.hash = '#/p/demo-sah/approccio'; await sleep(300);
     log(txt(W, '#view').includes('Consiglio di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && txt(W, '#view').includes('Punti del protocollo da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede, regole etichettate e punti da chiarire');
     W.location.hash = '#/p/demo-sah'; await sleep(250);
@@ -811,6 +811,28 @@ async function run() {
       log(prop.titolo === 'Sopra la rampa di rialimentazione' && fos.titolo === 'Restringi temporaneamente', 'rampa: il propofol conta nel tetto; con fosforo < 2,0 prevale la restrizione');
       const lib = en(pz('Assente', giorni(2, 160)));
       log(lib.testo.includes('+20 ml/h') && !lib.testo.includes('rialimentazione'), 'rischio basso: consiglio invariato');
+    }
+
+    // ---------- proteine in CRRT ----------
+    {
+      const giorni = (prot, extra) => Object.fromEntries([1, 2].map(g => [g, { fase: 'Subacuta', via: 'SNG', kcal: 1600, prot, grv: 100, pcr: 200 - g * 40, ...extra }]));
+      const pz = (days, extra) => ({ id: 'cr', code: 'CR', sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', apache: 10, sofa: 4, comorb: 0, giorniPre: 0, days, ...extra });
+      const dc = (q, n = 2) => W.NT.decisione(q, n, q.days[n]), pr = q => dc(q).proteine;
+      const si = pr(pz(giorni(104, { crrt: 'Sì' }))), no = pr(pz(giorni(104, {})));
+      log(no.titolo === 'Sei già al target del profilo' && si.az === 'sali' && si.testo.includes('target in CRRT 1,8–2,5 g/kg (protocollo 6.12)') && !si.testo.includes('1,5 g/kg'), 'CRRT in subacuta: 1,3 g/kg non basta più, si sale verso 1,8–2,5');
+      log(pr(pz(giorni(152, { crrt: 'Sì' }))).titolo === 'Sei già nel target in CRRT' && pr(pz(giorni(224, { crrt: 'Sì' }))).titolo === 'Sopra 2,5 g/kg: non salire', 'CRRT: a 1,9 g/kg nel target, a 2,8 non salire');
+      const acu = dc(pz(giorni(104, { crrt: 'Sì', fase: 'Acuta' }))), rec = dc(pz(giorni(104, { crrt: 'Sì', fase: 'Recupero' })));
+      log(!acu.targetProt.crrt && acu.proteine.az === 'mantieni' && rec.targetProt.crrt && rec.proteine.az === 'sali', 'CRRT: in acuta resta il target del profilo, nel recupero vale quello della CRRT');
+      log(dc(pz(giorni(104, { crrt: 'Sì' }), { apache: null })).targetProt.prot[0] === 1.8, 'CRRT: il target vale anche senza profilo di rischio');
+      const bil = { crrt: 'Sì', uun: 200, diuresi: 0.5, urea_i: 80, urea_f: 80 };
+      const senza = pz(giorni(152, bil)), con = pz(giorni(152, { ...bil, eff_urea: 60, eff_vol: 2 }));
+      const ds = dc(senza), dk = dc(con);
+      log(W.derived(senza, senza.days[2]).nb > 3 && ds.proteine.az !== 'riduci' && ds.proteine.motivi.some(m => m.t.includes('sovrastimato')) && ds.mancano.includes('urea e volume dell\'effluente CRRT'), 'CRRT senza effluente: il bilancio sovrastimato non fa ridurre le proteine');
+      log(dk.proteine.titolo === 'Riduci l\'apporto proteico', 'CRRT con effluente: bilancio sopra +3 → riduci, come da protocollo');
+      DB().patients = [pz(giorni(104, { crrt: 'Sì' }), { id: 'cr' })]; W.eval('save()');
+      const viste = [];
+      for (const h of ['#/p/cr', '#/p/cr/nutrizione', '#/p/cr/esami']) { W.location.hash = h; await sleep(200); viste.push(txt(W, '#view')); }
+      log(viste.every(v => !/NaN|undefined/.test(v)) && viste[0].includes('target in CRRT') && viste[1].includes('Proteine sotto il target in CRRT'), 'CRRT: cruscotto, nutrizione ed esami coerenti, senza NaN');
     }
 
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------
