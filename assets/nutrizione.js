@@ -28,7 +28,7 @@
     const sosp = u3.filter(r => pos(r.d.sosp_h)), motivi = {};
     for (const r of sosp) for (const m of String(r.d.sosp_m || '').split(',').filter(Boolean)) motivi[m] = (motivi[m] || 0) + 1;
     const avvio = R.find(r => pos(r.d.kcal));
-    return { R, T, cumE, cumF, cumP, sE, sF, sP, bassi, avvio: avvio ? avvio.g : null,
+    return { R, T, cumE, cumF, cumP, sE, sF, sP, bassi, avvio: avvio ? avvio.g : null, rampa: R.length ? NT.rampa(p, R[R.length - 1].g, R[R.length - 1].c) : null,
       rP: uP.length ? sum(uP.map(r => r.d.kcal)) / sum(uP.map(r => r.d.kcal_presc)) * 100 : null, nP: uP.length,
       rPp: uPp.length ? sum(uPp.map(r => r.d.prot)) / sum(uPp.map(r => r.d.prot_presc)) * 100 : null,
       sospH: sosp.length ? sum(sosp.map(r => r.d.sosp_h)) : null, motivi };
@@ -113,7 +113,7 @@
     const r = R[R.length - 1], c = r.c, d = r.d, prev = R[R.length - 2];
     if (c.pctRee != null && r.pct) {
       const [lo, hi] = r.pct, ob = `${lo}${lo !== hi ? '–' + hi : ''}%`, f = NT.FASI[r.t.fase].toLowerCase() + (r.t.rientro ? ' (rientro)' : '');
-      if (c.pctRee < lo - 5) add('todo', 'Sotto l\'obiettivo di fase', `Oggi ${fmt(c.pctRee)}% del REE; per la fase ${f} l'obiettivo è ${ob}. Controlla se è voluto (instabilità, rientro, tolleranza) o se la prescrizione non arriva.`);
+      if (c.pctRee < lo - 5) add('todo', 'Sotto l\'obiettivo di fase', `Oggi ${fmt(c.pctRee)}% del REE; per la fase ${f} l'obiettivo è ${ob}. Controlla se è voluto (instabilità, rientro, tolleranza${st.rampa ? ', rampa di rialimentazione' : ''}) o se la prescrizione non arriva.`);
       else if (c.pctRee > hi + 5) add('todo', 'Sopra l\'obiettivo di fase', `Oggi ${fmt(c.pctRee)}% del REE; per la fase ${f} l'obiettivo è ${ob}: evita di anticipare l'avanzamento.`);
       else add('ok', 'In linea con l\'obiettivo di fase', `Oggi ${fmt(c.pctRee)}% del REE; obiettivo della fase ${f}: ${ob}.`);
     }

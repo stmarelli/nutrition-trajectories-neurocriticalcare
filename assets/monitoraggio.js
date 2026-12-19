@@ -27,7 +27,8 @@
       R('app', 'Con AKI o CRRT l\'app chiede urea e creatinina ogni giorno. Ripropone il bilancio azotato anche quando le proteine cambiano di almeno 0,2 g/kg rispetto all\'ultimo calcolato.', []),
     ]],
     ['Vitamine, oligoelementi e altri dosaggi', [
-      R('prot', 'Dopo la 2ª settimana: 25-OH vitamina D, folati e vitamina B12 (6.8). Il punto 6.7 parla di vitamina D ogni settimana dal giorno 21.', ['protocollo']),
+      R('prot', 'Dopo la 2ª settimana: 25-OH vitamina D, folati e vitamina B12 (6.8).', ['protocollo']),
+      R('app', 'Vitamina D dal giorno 15, poi ogni settimana, in tutti i pazienti. Il punto 6.7 parla del giorno 21 nei pazienti a rischio: si segue la seconda settimana, come in reparto.', ['protocollo']),
       R('fonte', 'Rame, selenio e zinco in casi selezionati: ustioni, CRRT oltre 2 settimane.', ['berger19', 'espen23', 'deman25']),
       R('fonte', 'Berger 2019: ammoniemia se lo stato di coscienza peggiora senza spiegazione; prealbumina una volta a settimana insieme alla PCR (non richiesta dal protocollo, non inserita nell\'app).', ['berger19']),
     ]],

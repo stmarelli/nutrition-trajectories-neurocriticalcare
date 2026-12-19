@@ -12,6 +12,7 @@
   NT.APPR = {
     rialim: { icona: 'alert', eb: 'Rialimentazione', titolo: 'Rischio di rialimentazione', righe: [
       R('prot', 'Rischio moderato (almeno 2 criteri) o severo (almeno 1): tiamina, controllo frequente di fosfato, magnesio e potassio, correzione pronta degli elettroliti, NE al massimo 10–20 kcal/kg/die nelle prime 24 ore (5 kcal/kg/die se il rischio è severo), poi aumento del 33% del target ogni 1–2 giorni (protocollo 6.3).', ['protocollo']),
+      R('app', 'Le indicazioni 6.2 e 6.3 sono lette come una rampa sola: 5 kcal/kg (rischio severo) o 10 (moderato) per 48 ore, poi +33% del fabbisogno (REE di riferimento) ogni 2 giorni, dal primo giorno di nutrizione. Il «Consiglio di oggi» la usa come tetto, calorie non nutrizionali comprese.', ['protocollo']),
       R('prot', 'Con rischio di rialimentazione alto (tabella 6.2): 10 kcal/kg/die per 48 ore, poi aumento lento sotto stretto monitoraggio; con rischio NUTRIC alto, calorie a target pieno in 4–7 giorni.', ['protocollo']),
       R('adatt', 'Fosforo < 2,0 mg/dl, o calo di almeno 0,5 mg/dl rispetto al giorno prima: segnale di rialimentazione; l\'app propone di restringere temporaneamente l\'energia (De Waele e van Zanten 2022 indicano < 500 kcal/die finché si corregge).', ['lauwers25', 'dewaele22']),
     ] },
@@ -54,8 +55,6 @@
 
   // Punti del protocollo che si contraddicono o non coincidono con la letteratura: segnalati, non risolti
   NT.APPR_CHIARIRE = [
-    'Vitamina D: il testo del protocollo (6.7) indica il dosaggio dal ventunesimo giorno, il punto 6.8 e l\'indicatore dopo la seconda settimana (oltre 14 giorni).',
-    'Rialimentazione: 10 kcal/kg/die per 48 ore (tabella 6.2) oppure 10–20 kcal/kg/die nelle prime 24 ore, 5 se severo, con aumento del 33% ogni 1–2 giorni (6.3).',
     'Proteine in CRRT: il protocollo indica 1,8–2,5 g/kg/die (6.12); in fase acuta o di rientro l\'app non spinge oltre gli obiettivi di fase (0,4–0,8 g/kg/die). La scelta è clinica.',
     'Tiamina: il protocollo arriva al giorno 7, la linea guida ESPEN sui micronutrienti riportata da de Man 2025 a 3–4 giorni.',
     'Glutammina: il protocollo la prevede nel politrauma e ESPEN 2023 nel trauma critico per via enterale (grado 0); Gunst 2018 e la rianalisi di REDOXS invitano alla cautela, soprattutto con insufficienza d\'organo e carico azotato alto.',
@@ -71,12 +70,11 @@
     const ne = ['SNG', 'SND', 'PEG/PEJ', 'NE + NP'].includes(d.via), np = d.via === 'NP' || d.via === 'NE + NP';
     const capAKI = d.aki === 'Sì, senza CRRT' && d.crrt !== 'Sì', fosfGrave = pos(d.p) && d.p < 2.0, acuta = dec.fase === 0 || dec.st.rientro;
     const rischio = rf.level !== 'basso';
-    const peso = c.cw, kg = (a, b) => pos(peso) ? ` ≈ ${fmt(a * peso)}${a === b ? '' : '–' + fmt(b * peso)} kcal/die (peso di calcolo ${fmt(peso, 1)} kg)` : '';
 
     const rialim = !rischio && !fosfGrave ? stt('ok', 'Rischio basso', `Rischio di rialimentazione basso${isFinite(rf.bmi) ? ' (BMI ' + fmt(rf.bmi, 1) + ')' : ''}: nutrizione standard, aumento di 20 ml/h ogni 12 ore fino a regime (protocollo).`)
       : stt(rf.level === 'severo' || fosfGrave ? 'bad' : 'warn', fosfGrave && !rischio ? 'Fosforo basso' : 'Rischio ' + rf.level,
           `${rischio ? 'Rischio di rialimentazione ' + rf.level + ' dal profilo.' : ''}${fosfGrave ? ' Fosforo ' + fmt(d.p, 1) + ' mg/dl (< 2,0): segnale di rialimentazione.' : ''} Dai tiamina, controlla e correggi fosfato, magnesio e potassio, e non superare la rampa del protocollo.`,
-          [`NE iniziale 10–20 kcal/kg/die${kg(10, 20)}; 5 kcal/kg/die${kg(5, 5)} se il rischio è severo; poi +33% del target ogni 1–2 giorni (6.3).`]);
+          !rischio ? [] : [dec.rampa ? `Tetto di oggi ${fmt(dec.rampa.kg, dec.rampa.kg % 1 ? 1 : 0)} kcal/kg (≈ ${fmt(dec.rampa.kcal)} kcal/die): ${rf.level === 'severo' ? 5 : 10} kcal/kg per 48 ore, poi +33% del fabbisogno ogni 2 giorni (6.2–6.3).` : 'Rampa di rialimentazione conclusa: valgono gli obiettivi di fase.']);
 
     const tRisk = [p.age > 65 ? 'età > 65 anni' : '', d.crrt === 'Sì' ? 'terapia sostitutiva renale' : '', p.rf_comorb && p.rf_comorb !== 'Assente' ? 'comorbidità ad alto rischio segnata (può includere l\'alcolismo)' : ''].filter(Boolean);
     const tiamina = rischio || fosfGrave ? stt('warn', 'Indicata dal protocollo', 'Tiamina 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7.', [rischio ? 'Rischio di rialimentazione ' + rf.level : '', fosfGrave ? 'Fosforo ' + fmt(d.p, 1) + ' mg/dl' : ''].filter(Boolean).concat(tRisk.length ? ['Anche: ' + tRisk.join(', ')] : []))
@@ -95,7 +93,7 @@
     else if (reg === true) v.push('NE a obiettivo: vitamine e oligoelementi coperti, nessuna integrazione.');
     else v.push('Inserisci l\'energia erogata per valutare se la NE è a regime.');
     if (ne && n >= 7) v.push('Vitamina K: 1 fiala a settimana.');
-    if (n > 14) v.push('Oltre la seconda settimana: 25-OH vitamina D, folati e vitamina B12 (il testo del protocollo parla di giorno 21 per la vitamina D).');
+    if (n > 14) v.push('Oltre la seconda settimana: 25-OH vitamina D, folati e vitamina B12 (dal giorno 15, poi ogni settimana).');
     if (d.crrt === 'Sì') v.push('CRRT: folati 1 mg/die, B6 10 mg/die, B1 25–100 mg/die, selenio 100 mcg/die, magnesio 1 g × 3/die (protocollo 6.12).');
     if (crrtGg > 14) v.push(`CRRT da ${crrtGg} giorni: considera di misurare rame, zinco e selenio (ESPEN 2023, de Man 2025).`);
     const dai = np || (reg === false && n <= 5), valuta = reg === false || d.crrt === 'Sì' || n > 14;

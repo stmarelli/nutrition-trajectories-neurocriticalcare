@@ -291,6 +291,10 @@
     if (gi) mE.push({ tipo: 'stop', t: 'Intolleranza gastrointestinale oggi' }); else if (giDati) mE.push({ tipo: 'vai', t: 'Tolleranza gastrointestinale buona' });
     if (pos(d.glic_max) && d.glic_max > 180) mE.push({ tipo: 'stop', t: `Glicemia massima ${fmt(d.glic_max)} mg/dl (> 180 ≈ 10 mmol/L): intolleranza metabolica se persiste nonostante insulina adeguata` });
     if (pos(d.tg) && d.tg > 400) mE.push({ tipo: 'stop', t: `Trigliceridi ${fmt(d.tg)} mg/dl (> 400 ≈ 4,5 mmol/L): riduci l'apporto energetico, in particolare i lipidi` });
+    // rampa di rialimentazione: tolleranza di 0,5 kcal/kg attorno al tetto
+    const ramp = NT.rampa(p, n, c), sopra = !!ramp && c.kcalKg != null && c.kcalKg > ramp.kg + 0.5, alTetto = !!ramp && !sopra && c.kcalKg != null && c.kcalKg >= ramp.kg - 0.5;
+    const tetto = ramp ? `${fmt(ramp.kg, ramp.kg % 1 ? 1 : 0)} kcal/kg (≈ ${fmt(ramp.kcal)} kcal/die)` : '';
+    if (ramp) mE.push({ tipo: sopra ? 'stop' : 'info', t: `Rischio di rialimentazione ${ramp.level}, ${ramp.avvio == null ? 'nutrizione non ancora iniziata' : `giorno ${ramp.giorno} di nutrizione (dal giorno ${ramp.avvio})`}: non oltre ${tetto}` });
     if (fase >= 0) mE.push({ tipo: 'info', t: `Riferimento per la fase in kcal/kg/die (Stoppe, Lee, Arabi 2026, non validato): ${['5–10, apporto di mantenimento', '15–20, da raggiungere in circa 3 giorni', '20–25, anche di più con la riabilitazione'][fase]}` });
     if (c.rqMis != null && c.rqMis > 1.0) mE.push({ tipo: 'stop', t: `Quoziente respiratorio ${fmt(c.rqMis, 2)} (> 1,0): sospetta lipogenesi da eccesso, dopo aver escluso artefatti` });
     if (gr && gr.esito === 'non tollerato') both('stop', `L'ultimo aumento (giorno ${gr.giorno}) non è stato tollerato`);
@@ -318,14 +322,17 @@
     const capTxt = tol.cap && tol.cap < 100 ? ` Il protocollo di Monaco (Schmidbauer 2026) indica il ${tol.cap}% del REE con questa tolleranza.` : '';
     let en;
     if (grave) en = { az: 'riduci', tone: 'bad', titolo: 'Restringi temporaneamente', testo: 'Fosforo basso da rialimentazione: correggi fosforo, potassio, magnesio e dai tiamina; considera una restrizione calorica temporanea (< 500 kcal/die secondo De Waele e van Zanten 2022) e riprendi quando il fosforo si stabilizza.' };
+    else if (sopra && (!st.rientro || (lt && lt.oggi))) en = { az: 'riduci', tone: 'warn', rampa: true, titolo: 'Sopra la rampa di rialimentazione', testo: `Con rischio di rialimentazione ${ramp.level} oggi il tetto è ${tetto}; ora ${fmt(c.kcalKg, 1)} kcal/kg, calorie non nutrizionali comprese. Dai tiamina e controlla fosforo, potassio e magnesio.` };
     else if (st.rientro && lt && lt.oggi) en = { az: 'mantieni', tone: 'warn', titolo: 'Rientro: non avanzare', testo: `Rientro in fase acuta: l'apporto di oggi è già il più basso tollerato. Non salire finché emodinamica, SOFA e PCR non migliorano in modo sostenuto. Obiettivo finché instabile: ${rngTxt}.` };
     else if (st.rientro) en = { az: 'riduci', tone: 'bad', titolo: 'Torna all\'ultimo livello tollerato', testo: `Rientro in fase acuta: la review 2026 propone di tornare all'ultima esposizione tollerata e di riavanzare solo dopo una nuova stabilità; con shock non controllato o vasopressori in aumento, dose trofica (400–600 kcal/die) o attesa.${lvTxt} Obiettivo finché instabile: ${rngTxt}.` };
     else if (c.pctRee != null && c.refMeasured && c.pctRee > 100) en = { az: 'riduci', tone: 'warn', titolo: 'Sopra il REE misurato', testo: `Erogato ${fmt(c.pctRee)}% del REE: porta l'apporto verso il 100% (meno in fase precoce). Obiettivo di fase: ${rngTxt}.${lvTxt}` };
     else if (tol.cap != null && tol.cap < 100 && c.pctRee != null && c.refMeasured && c.pctRee > tol.cap) en = { az: 'riduci', tone: 'warn', titolo: 'Apporto sopra la tolleranza metabolica', testo: `Erogato ${fmt(c.pctRee)}% del REE con tolleranza ${tol.nome.toLowerCase()}.${capTxt} Obiettivo di fase: ${rngTxt}.${lvTxt}` };
     else if (stop(mE) || nVai(mE) < 2) en = { az: 'mantieni', tone: stop(mE) ? 'warn' : 'info', titolo: 'Mantieni, non salire',
       testo: (stop(mE) ? 'Ci sono segnali che sconsigliano di avanzare.' : 'I segnali favorevoli non bastano ancora per avanzare.') + ` Obiettivo di fase: ${rngTxt}. Ricontrolla tra 24–48 h.${lvTxt}` };
+    else if (alTetto) en = { az: 'mantieni', tone: 'ok', rampa: true, titolo: 'Al massimo della rampa', testo: `Rischio di rialimentazione ${ramp.level}: oggi il tetto è ${tetto} e ci sei. Si sale con la rampa, se fosforo, potassio e magnesio reggono. Obiettivo di fase: ${rngTxt}.` };
     else if (c.pctRee != null && c.pctRee >= pctObj[1] - 1) en = { az: 'mantieni', tone: 'ok', titolo: 'Sei già a obiettivo', testo: `Erogato ${fmt(c.pctRee)}% del REE: obiettivo di fase ${rngTxt}.` };
-    else en = { az: 'sali', tone: 'ok', titolo: 'Puoi salire di un gradino', testo: `Segnali favorevoli e nessun segnale contrario. Obiettivo di fase: ${rngTxt}${c.pctRee != null ? `; ora ${fmt(c.pctRee)}%` : ''}. Incrementa come da protocollo (NE +20 ml/h ogni 12–24 h) e ricontrolla.` };
+    else en = { az: 'sali', tone: 'ok', titolo: 'Puoi salire di un gradino', testo: `Segnali favorevoli e nessun segnale contrario. Obiettivo di fase: ${rngTxt}${c.pctRee != null ? `; ora ${fmt(c.pctRee)}%` : ''}. ${ramp ? '' : 'Incrementa come da protocollo (NE +20 ml/h ogni 12–24 h) e ricontrolla.'}` };
+    if (ramp && !grave && !en.rampa) en.testo = `${en.testo.trim()} Rischio di rialimentazione ${ramp.level}: oggi non oltre ${tetto}.`;
 
     // ---------- proteine ----------
     const tgt = T ? T.prot : null, aTarget = tgt && c.protKg != null && c.protKg >= tgt[1] - 0.05;
@@ -354,9 +361,20 @@
     if (c.nb == null) mancano.push('dati del bilancio azotato');
     if (!c.refMeasured) mancano.push('REE misurato (calorimetria o VO₂/VCO₂)');
     if (tol.tier == null) mancano.push('insulina (UI/h massime) per la tolleranza metabolica');
-    return { fase, faseSug: sug.fase, st, sug, tol, lt, gr, energia: Object.assign(en, { motivi: mE }), proteine: Object.assign(pr, { motivi: mP }), obiettivo, mancano,
+    return { fase, faseSug: sug.fase, st, sug, tol, lt, gr, energia: Object.assign(en, { motivi: mE }), proteine: Object.assign(pr, { motivi: mP }), obiettivo, rampa: ramp, mancano,
       come: 'Le regole combinano la fase (tabella 3 di van Zanten 2026: avanzare solo dopo un miglioramento sostenuto, mantenere nell\'incertezza, tornare all\'ultimo livello tollerato con un deterioramento), l\'andamento di PCR, UCR e bilancio azotato, il fosforo (Lauwers 2025), la tolleranza metabolica da insulina e fosfato (Schmidbauer 2026), la tolleranza gastrointestinale, la risposta all\'ultimo aumento e gli obiettivi di fase: energia ≈70% del REE in fase acuta, poi 80–100% e 100% (protocollo di reparto e consenso 2023); proteine secondo il profilo di rischio del protocollo e gli intervalli illustrativi della letteratura. Sono indicazioni da ricontrollare ogni giorno: nessuna soglia è validata.',
       src: ['vanzanten26', 'stoppe26', 'stoppe24', 'schmidbauer26', 'wischmeyer23', 'protocollo', 'lauwers25', 'paulus25', 'zhu22', 'haines24', 'dewaele22', 'corso26neuro'] };
+  };
+
+  // Rampa di rialimentazione (rischio moderato o severo): tetto di energia nei primi giorni di nutrizione.
+  // Per 48 h 5 kcal/kg (severo) o 10 (moderato), poi +33% del fabbisogno ogni 2 giorni (protocollo 6.2–6.3).
+  // Scelte dell'app: fabbisogno = REE di riferimento, passo di 2 giorni, giorno 1 = primo giorno con energia da nutrizione inserita.
+  NT.rampa = function (p, n, c) {
+    const level = refeeding(p).level; if (level === 'basso') return null;
+    const avvio = dayNums(p).find(g => g <= n && p.days[g].kcal > 0);
+    const giorno = avvio == null ? 1 : n - avvio + 1, pieno = c.refKcal / c.cw;
+    const kg = (level === 'severo' ? 5 : 10) + Math.floor((giorno - 1) / 2) * pieno / 3;
+    return kg >= pieno ? null : { level, giorno, avvio: avvio == null ? null : avvio, kg, kcal: kg * c.cw };
   };
 
   // Obiettivo energetico di fase in % del REE (protocollo di reparto e consenso 2023): acuta o rientro 70%, subacuta 80–100%, recupero 100%

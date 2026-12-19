@@ -104,7 +104,7 @@ async function run() {
     fill(W, 'rf_peso', 'Severo');
     submit(W); await sleep(150);
     const T2 = W.targets(DB().patients[0]);
-    log(T2.rf.level === 'severo' && T2.kcal[0] === 10 && T2.prot[0] === 1.2 && !T2.band, 'criterio severo → rischio severo; target 10 kcal/kg e 1,2 g/kg (alto/alto), nessuna banda nei grafici');
+    log(T2.rf.level === 'severo' && T2.kcal[0] === 5 && T2.prot[0] === 1.2 && !T2.band, 'criterio severo → rischio severo; target 5 kcal/kg e 1,2 g/kg (alto/alto), nessuna banda nei grafici');
     W.location.hash = `#/p/${id}/edit`; await sleep(100); fill(W, 'rf_peso', 'Assente'); submit(W); await sleep(150);
 
     // ---------- schede: riepilogo, giornate, grafici ----------
@@ -577,7 +577,7 @@ async function run() {
     const v9_a = ap('ap1', { 1: { p: 1.5, via: 'SNG', kcal: 800, prot: 40, fase: 'Acuta' } });
     log(v9_a.includes('Indicata dal protocollo') && v9_a.includes('Tiamina 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7') && v9_a.includes('Fosforo basso') && v9_a.includes('Fosforo 1,5 mg/dl (< 2,0)') && !/NaN|undefined/.test(v9_a), 'approccio: fosforo < 2,0 → tiamina indicata (schema del protocollo) e segnale di rialimentazione');
     const v9_r = ap('ap2', { 1: { via: 'SNG', kcal: 400, prot: 20, fase: 'Acuta', p: 3 } }, { rf_peso: 'Severo' });
-    log(v9_r.includes('Rischio severo') && v9_r.includes('5 kcal/kg/die ≈ 400 kcal/die') && v9_r.includes('10–20 kcal/kg/die ≈ 800–1600 kcal/die'), 'approccio: rischio di rialimentazione severo → rampa del protocollo in kcal sul peso di calcolo');
+    log(v9_r.includes('Rischio severo') && v9_r.includes('Tetto di oggi 5 kcal/kg (≈ 400 kcal/die)'), 'approccio: rischio di rialimentazione severo → tetto di oggi in kcal sul peso di calcolo');
     const v9_g = ap('ap3', { 1: { aki: 'Sì, senza CRRT', sofa: 10, via: 'SNG', kcal: 800, prot: 40, fase: 'Subacuta' } });
     log(v9_g.includes('Sconsigliata oggi') && v9_g.includes('AKI o CRRT') && v9_g.includes('SOFA 10 (≥ 9)'), 'approccio: glutammina sconsigliata con AKI e SOFA ≥ 9');
     const v9_t = ap('ap4', { 1: { sofa: 3, nora: 0, via: 'SNG', kcal: 1800, prot: 100, fase: 'Subacuta' } });
@@ -587,12 +587,12 @@ async function run() {
     const v9_ab = ap('ap6', { 1: { aki: 'Sì, senza CRRT', via: 'SNG', kcal: 1200, prot: 40, fase: 'Subacuta' } }), v9_ok = ap('ap7', { 1: { via: 'SNG', kcal: 1800, prot: 110, fase: 'Subacuta' } });
     log(v9_ab.includes('Sconsigliato oggi') && v9_ab.includes('tetto 0,8 g/kg/die') && v9_ok.includes('Non serve') && v9_ok.includes('è raggiunto'), 'approccio: Abound sconsigliato con AKI senza CRRT e proteine sotto target; non serve a target raggiunto');
     const v9_c = ap('ap8', Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i + 1, { crrt: 'Sì', via: 'SNG', kcal: 1800, prot: 100, fase: 'Subacuta', p: 3, mg: 2, k: 4 }])));
-    log(v9_c.includes('CRRT: folati 1 mg/die, B6 10 mg/die, B1 25–100 mg/die, selenio 100 mcg/die, magnesio 1 g × 3/die') && v9_c.includes('CRRT da 16 giorni') && v9_c.includes('Oltre la seconda settimana') && v9_c.includes('giorno 21'), 'approccio: CRRT → integrazione del protocollo, rame/zinco/selenio dopo 14 giorni, vitamina D dopo la seconda settimana');
+    log(v9_c.includes('CRRT: folati 1 mg/die, B6 10 mg/die, B1 25–100 mg/die, selenio 100 mcg/die, magnesio 1 g × 3/die') && v9_c.includes('CRRT da 16 giorni') && v9_c.includes('Oltre la seconda settimana') && v9_c.includes('dal giorno 15'), 'approccio: CRRT → integrazione del protocollo, rame/zinco/selenio dopo 14 giorni, vitamina D dopo la seconda settimana');
     const v9_v = ap('ap10', Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i + 1, { via: 'SNG', kcal: 600, prot: 40, fase: 'Subacuta', p: 3, mg: 2, k: 4 }])));
     log(v9_v.includes('Da valutare') && v9_v.includes('oltre il giorno 5') && !v9_v.includes('Da integrare') && v9_v.includes('Vitamina K: 1 fiala a settimana'), 'approccio: NE sotto obiettivo oltre il giorno 5 → «Da valutare» (il protocollo non dice come proseguire), vitamina K settimanale');
     log(!ap('ap9', {}).includes('Tiamina') && ap('ap9', {}).includes('Nessuna giornata registrata'), 'approccio: senza giornate invita a inserire la prima');
     const v9_ap = v1_NT.APPR, v9_REFS = W.eval('REFS');
-    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 5, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 5 punti del protocollo da chiarire');
+    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 3, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 3 punti del protocollo da chiarire');
     W.location.hash = '#/p/demo-sah/approccio'; await sleep(300);
     log(txt(W, '#view').includes('Consiglio di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && txt(W, '#view').includes('Punti del protocollo da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede, regole etichettate e punti da chiarire');
     W.location.hash = '#/p/demo-sah'; await sleep(250);
@@ -791,6 +791,26 @@ async function run() {
     const sv = DB().patients.find(q => q.id === 'vuoto');
     log(inviato && sv.peso_tipo === 'Riferito' && sv.peso_ab === 92 && sv.peso_ab_mesi === 3 && sv.polpaccio === 31.5 && sv.edema === 'No' && W.NT.glim(sv).stadio === 2 && W.refeeding(sv).level === 'severo',
         'profilo: peso abituale, polpaccio ed edema salvati; calo del 13% in 3 mesi → GLIM stadio 2 e rialimentazione severa');
+    }
+
+    // ---------- rampa di rialimentazione ----------
+    {
+      const giorni = (n, kcal, extra) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, { fase: 'Subacuta', via: 'SNG', kcal, prot: 40, grv: 100, pcr: 200 - i * 40, ...extra }]));
+      const pz = (rf, days) => ({ id: 'ra', code: 'RA', sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', apache: 22, sofa: 8, comorb: 2, giorniPre: 1, rf_peso: rf, rf_apporto: rf === 'Moderato' ? 'Moderato' : 'Assente', days });
+      const R = (q, n) => W.NT.rampa(q, n, W.derived(q, q.days[n] || {}));
+      const sev = pz('Severo', giorni(8, 400)), mod = pz('Moderato', giorni(8, 800));
+      log([1, 2, 3, 5].map(n => Math.round(R(sev, n).kg * 10) / 10).join() === '5,5,13.3,21.7' && R(sev, 7) === null, 'rampa severa: 5 kcal/kg per 2 giorni, poi 13,3 e 21,7; dal giorno 7 nessun tetto');
+      log(R(mod, 1).kg === 10 && Math.round(R(mod, 3).kg * 10) / 10 === 18.3 && R(mod, 5) === null && R(pz('Assente', giorni(2, 400)), 1) === null, 'rampa moderata: 10 poi 18,3, finita al giorno 5; rischio basso senza tetto');
+      const tardi = pz('Severo', { 1: { via: 'Digiuno' }, 2: { via: 'Digiuno' }, 3: { via: 'SNG', kcal: 400 } });
+      log(R(tardi, 2).giorno === 1 && R(tardi, 2).avvio === null && R(tardi, 3).giorno === 1 && R(tardi, 3).avvio === 3, 'rampa: si conta dal primo giorno con energia da nutrizione, non dal ricovero');
+      const en = (q, n = 2) => W.NT.decisione(q, n, q.days[n]).energia;
+      const su = en(pz('Severo', giorni(2, 1200))), tetto = en(pz('Severo', giorni(2, 400))), sotto = en(pz('Severo', giorni(2, 160)));
+      log(su.az === 'riduci' && su.titolo === 'Sopra la rampa di rialimentazione' && tetto.az === 'mantieni' && tetto.titolo === 'Al massimo della rampa', 'consiglio di oggi: sopra il tetto → riduci; al tetto → mantieni anche con segnali favorevoli');
+      log(sotto.az === 'sali' && sotto.testo.includes('oggi non oltre 5 kcal/kg (≈ 400 kcal/die)') && !sotto.testo.includes('+20 ml/h'), 'consiglio di oggi sotto il tetto: sali, ma non oltre 5 kcal/kg, senza il passo standard di 20 ml/h');
+      const prop = en(pz('Severo', giorni(2, 400, { propofol: 500 }))), fos = en(pz('Severo', giorni(2, 1200, { p: 1.5 })));
+      log(prop.titolo === 'Sopra la rampa di rialimentazione' && fos.titolo === 'Restringi temporaneamente', 'rampa: il propofol conta nel tetto; con fosforo < 2,0 prevale la restrizione');
+      const lib = en(pz('Assente', giorni(2, 160)));
+      log(lib.testo.includes('+20 ml/h') && !lib.testo.includes('rialimentazione'), 'rischio basso: consiglio invariato');
     }
 
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------

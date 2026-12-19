@@ -603,12 +603,12 @@ function refeeding(p) {
 // Target iniziali per stratificazione NUTRIC × rischio di rialimentazione (protocollo, §6.2–6.3)
 function targets(p) {
   const n = nutric(p); if (!n) return null;
-  const r = refeeding(p), rf = r.level !== 'basso';
+  const r = refeeding(p), rf = r.level !== 'basso', k0 = r.level === 'severo' ? 5 : 10;
   let t;
   if (!n.high && !rf) t = { kcal: [20, 25], prot: [1, 1.3], note: 'Nutrizione standard: incremento di 20 ml/h ogni 12 h fino a regime.' };
-  else if (!n.high && rf) t = { kcal: [10, 10], prot: [0.8, 1], note: 'Partire con 10 kcal/kg/die per 48 h, poi aumento lento sotto stretto monitoraggio. Tiamina, elettroliti.' };
+  else if (!n.high && rf) t = { kcal: [k0, k0], prot: [0.8, 1], note: `Partire con ${k0} kcal/kg/die per 48 h, poi aumento lento sotto stretto monitoraggio. Tiamina, elettroliti.` };
   else if (n.high && !rf) t = { kcal: [25, 30], prot: [1.3, 2], note: 'Nutrizione aggressiva: iniziare entro 24–48 h; monitorare tolleranza digestiva e glicemia.' };
-  else t = { kcal: [10, 10], prot: [1.2, 1.2], note: 'Partire con 10 kcal/kg/die per 48 h, poi aumento lento; calorie a target pieno in 4–7 giorni. Tiamina, elettroliti.' };
+  else t = { kcal: [k0, k0], prot: [1.2, 1.2], note: `Partire con ${k0} kcal/kg/die per 48 h, poi aumento lento; calorie a target pieno in 4–7 giorni. Tiamina, elettroliti.` };
   return Object.assign(t, { nutric: n, rf: r, band: !rf });
 }
 

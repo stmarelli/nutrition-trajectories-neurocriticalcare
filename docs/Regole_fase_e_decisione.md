@@ -121,7 +121,11 @@ La pagina «Approccio nutrizionale» parte dalla decisione su energia e proteine
 
 **Abound.** Il protocollo lo indica se il target proteico non è raggiunto con la NE, senza dose. Contiene HMB, arginina e glutammina (produttore). HMB: effetto piccolo sulla forza (SMD 0,31) e al limite sulla massa muscolare (SMD 0,25; p = 0,05), solo due RCT nel critico (Bear 2019; la prima autrice dichiara compensi da Abbott Nutrition tra altri). Arginina: risultati contrastanti nel critico (Gunst 2018). Scelta dell'app: «da valutare» solo se la NE non raggiunge il target proteico del profilo e il motore delle proteine non sconsiglia di aumentare; «sconsigliato» con AKI senza CRRT (tetto 0,8 g/kg), urea o UCR in aumento, fase acuta o rientro.
 
-**Punti del protocollo da chiarire**, segnalati nella pagina e non risolti: vitamina D dal giorno 21 (6.7) oppure dopo la seconda settimana (6.8); rampa di rialimentazione 10 kcal/kg per 48 ore oppure 10–20 kcal/kg nelle prime 24 ore; proteine 1,8–2,5 g/kg/die in CRRT contro gli obiettivi di fase dell'app; durata della tiamina (giorno 7 contro 3–4 giorni); glutammina nel trauma contro le cautele della letteratura.
+**Rampa di rialimentazione.** Con rischio moderato o severo il «Consiglio di oggi» mette un tetto all'energia: 10 kcal/kg (moderato) o 5 (severo) per 48 ore, poi +33% del fabbisogno ogni 2 giorni, finché il tetto raggiunge il fabbisogno (al più tardi il giorno 7). Unisce la tabella 6.2 (10 kcal/kg per 48 ore) e il punto 6.3 (10–20 kcal/kg nelle prime 24 ore, 5 se severo, +33% ogni 1–2 giorni). Scelte dell'app: fabbisogno = REE di riferimento (25 kcal/kg senza misura), giorno 1 = primo giorno con energia da nutrizione inserita, calorie non nutrizionali comprese nel confronto, tolleranza di 0,5 kcal/kg.
+
+**Vitamina D.** Si dosa dal giorno 15, poi ogni settimana (6.8 e indicatore di qualità), come in reparto; il punto 6.7 parla del giorno 21 nei pazienti a rischio.
+
+**Punti del protocollo da chiarire**, segnalati nella pagina e non risolti: proteine 1,8–2,5 g/kg/die in CRRT contro gli obiettivi di fase dell'app; durata della tiamina (giorno 7 contro 3–4 giorni); glutammina nel trauma contro le cautele della letteratura.
 
 ## Cosa dosare e quando
 
