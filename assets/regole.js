@@ -60,7 +60,7 @@
       R('adatt', 'Il cancello è aperto quando nessun marcatore clinico o di risposta disponibile peggiora o è sfavorevole, con i dati minimi. Mostra giorno per giorno la concordanza che serve per avanzare.', ['cancello']),
       R('adatt', 'Sintetizza l\'idea di prontezza metabolica (PCR stabile o in calo, urea/creatinina piatta o in calo, bilancio azotato in miglioramento, nessun nuovo calo del fosforo, su 24–48 ore) e vi aggiunge l\'insulina: un calo del fabbisogno di insulina o dell\'urea/creatinina può segnalare l\'inizio della responsività metabolica.', ['cancello', 'stoppe24']),
     ] },
-    { id: 'decisione', titolo: 'Decisione su energia e proteine', intro: 'Che cosa propone la card «Decisione di oggi» del Cruscotto.', regole: [
+    { id: 'decisione', titolo: 'Consiglio su energia e proteine', intro: 'Che cosa propone la card «Consiglio di oggi» del Cruscotto. La lettura delle tendenze non dà un\'indicazione propria: il quadro d\'insieme riporta questa.', regole: [
       R('adatt', 'Obiettivo energetico di fase in % del REE: acuta o rientro 70%, subacuta 80–100%, recupero 100%. Il REE è l\'ultimo misurato (valido 5 giorni, parametro) o, senza misure, 25 kcal/kg; va rimisurato dopo un evento.', ['wischmeyer23', 'protocollo', 'schmidbauer26', 'corso26ree']),
       R('fonte', 'Dopo un rientro si torna all\'ultimo livello tollerato e si riavanza solo dopo una nuova stabilità; se l\'apporto di oggi è già quel livello, non si avanza.', ['vanzanten26', 'stoppe26']),
       R('fonte', 'Fosforo < 0,65 mmol/L: restrizione calorica temporanea (< 500 kcal/die), correzione di fosforo, potassio e magnesio, tiamina; si riprende quando il fosforo si stabilizza.', ['dewaele22', 'doig15', 'lauwers25', 'protocollo']),

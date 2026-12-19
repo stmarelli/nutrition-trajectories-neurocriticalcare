@@ -174,6 +174,10 @@ Che cosa ci si aspetta: fase acuta con T3 bassa senza aumento del TSH, IGF-1 bas
 
 **Fonti che non coincidono** (mostrate, non risolte): Vespa 2013 usa il test di stimolo con ACTH per riconoscere l'insufficienza surrenalica relativa; Langouche 2023 ritiene errata quella diagnosi, fondata sull'incremento del cortisolo totale, nello shock settico.
 
+## Consigli di tendenza
+
+Se salire, mantenere o ridurre lo propone solo il «Consiglio di oggi» (prima chiamato «Decisione di oggi»), che mette insieme andamenti, fase, fosforo, tolleranza, eventi e risposta all'ultimo aumento. I consigli di tendenza dicono che cosa controllare e che cosa significa l'andamento; restano le cautele specifiche (per esempio non aumentare le proteine se l'urea è più che raddoppiata). Il quadro d'insieme riporta il consiglio di oggi su energia e proteine. La fase usata è quella calcolata dall'app, non solo quella scritta a mano.
+
 ## Prossime misure
 
 Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ripeti» dopo un evento acuto successivo all'ultima misura e un avviso se la fase è cambiata dopo di essa. Ecografia del quadricipite: finestre giorni 3–5 e 10–14. Bilancio azotato: dopo ogni cambio di apporto proteico e almeno ogni settimana. PCR, urea e creatinina: la traiettoria conta più del singolo valore.

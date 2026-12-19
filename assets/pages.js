@@ -84,10 +84,10 @@
     const blocco = (nome, x) => `<div class="dec ${x.tone}"><div class="dh"><span class="arr">${{ sali: '▲', mantieni: '=', riduci: '▼' }[x.az]}</span><div><div class="dn">${nome}</div><b>${esc(x.titolo)}</b></div></div>
       <p class="dx">${esc(x.testo)}</p><ul class="dm">${x.motivi.map(m => `<li class="m-${m.tipo}">${m.tipo === 'vai' ? '✓' : m.tipo === 'stop' ? '✕' : '•'} ${esc(m.t)}</li>`).join('')}</ul></div>`;
     const fase = dec.fase >= 0 ? NT.FASI[dec.fase] + (dec.st.rientro ? ' (rientro)' : '') : 'fase non determinabile';
-    const mancano = dec.mancano.length ? `<p class="hint">Per decidere meglio inserisci: ${dec.mancano.join(', ')}.</p>` : '';
-    return `<div class="decwrap"><div class="fh">Decisione di oggi <span class="chip ${dec.fase >= 0 ? 'ph' + dec.fase : 'mute'}">${esc(fase)}</span><span class="chip mute">ipotesi di ricerca e protocollo · forza molto bassa</span></div>
+    const mancano = dec.mancano.length ? `<p class="hint">Per un consiglio più completo inserisci: ${dec.mancano.join(', ')}.</p>` : '';
+    return `<div class="decwrap"><div class="fh">Consiglio di oggi <span class="chip ${dec.fase >= 0 ? 'ph' + dec.fase : 'mute'}">${esc(fase)}</span><span class="chip mute">ipotesi di ricerca e protocollo · forza molto bassa</span></div>
       <div class="decgrid">${blocco('Energia', dec.energia)}${blocco('Proteine', dec.proteine)}</div>${mancano}
-      <details class="ins info"><summary>Come ho deciso e su quali fonti</summary><p>${esc(dec.come)}</p><p class="src">${dec.src.map(k => '• ' + esc(REFS[k])).join('<br>')}</p></details></div>`;
+      <details class="ins info"><summary>Come nasce il consiglio e su quali fonti</summary><p>${esc(dec.come)}</p><p class="src">${dec.src.map(k => '• ' + esc(REFS[k])).join('<br>')}</p></details></div>`;
   };
   // Fase suggerita nel modulo della giornata
   const gg = k => k === 1 ? '1 giorno' : k + ' giorni';
@@ -142,7 +142,7 @@
 
   NT.cruscotto = function (p) {
     const ns = dayNums(p);
-    if (!ns.length) return `<div class="card empty">${ic('gauge', 36)}<p><b>Nessuna giornata registrata</b><br>Inserisci la prima giornata: il cruscotto mostrerà fase, traiettoria e decisione.</p></div>
+    if (!ns.length) return `<div class="card empty">${ic('gauge', 36)}<p><b>Nessuna giornata registrata</b><br>Inserisci la prima giornata: il cruscotto mostrerà fase, traiettoria e consiglio.</p></div>
       <button class="btn primary" data-act="newDay" data-id="${p.id}">${ic('plus', 18)} Prima giornata</button>${targets(p) ? '' : '<div class="note">Completa il profilo di rischio (NUTRIC e rialimentazione) per avere i target personalizzati. <a href="#/p/' + p.id + '/edit">Modifica profilo</a></div>'}`;
     const n = ns[ns.length - 1], d = p.days[n], c = derived(p, d), T = targets(p), dec = NT.decisione(p, n, d), st = dec.st, f = st.fase, riv = NT.rivalutazione(p, n, d);
     const ser = fn => ns.map(g => [g, fn(p.days[g], derived(p, p.days[g]))]).filter(q => q[1] != null && isFinite(q[1]));
@@ -203,7 +203,7 @@
       ${riv ? `<div class="c12">${rivalHtml(riv)}</div>` : ''}
       <div class="c12">${NT.gateHtml(p, n, st)}</div>
       ${NT.giAttivo(d) ? `<div class="c12">${NT.giHtml(p, n, d)}</div>` : ''}
-      <div class="c7"><div class="card">${qh('check', 'Che cosa prescrivere', 'Decisione di oggi')}${NT.decisioneHtml(dec)}<a class="btn full" href="#/p/${p.id}/approccio">${ic('check', 18)} Approccio nutrizionale: tiamina, vitamine, glutammina, Abound</a></div></div>
+      <div class="c7"><div class="card">${qh('check', 'Che cosa prescrivere', 'Consiglio di oggi')}${NT.decisioneHtml(dec)}<a class="btn full" href="#/p/${p.id}/approccio">${ic('check', 18)} Approccio nutrizionale: tiamina, vitamine, glutammina, Abound</a></div></div>
       <div class="c5"><div class="card">${qh('undo', 'Dove riparto', 'Livello tollerato e ultimo gradino')}${gradinoHtml(dec, p, n, d)}</div></div>
       <div class="c12"><div class="card">${qh('droplet', 'Che cosa spende e che cosa tollera', 'Segnali di oggi')}<div class="tiles">${tiles}</div>${gap}</div></div>
       <div class="c12"><div class="card">${qh('search', 'Come verifico', 'Prossime misure')}${verifica}<a class="btn full" href="#/p/${p.id}/dosare">${ic('flask', 18)} Cosa dosare e quando</a></div></div>

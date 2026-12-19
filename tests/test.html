@@ -225,7 +225,7 @@ async function run() {
     log(W.location.hash === '#/p/qm/d/20' && !!W.document.querySelector('form[data-mode=d]'), 'passaggio Rapida → Completa sulla stessa giornata');
     // riepilogo con la decisione
     W.location.hash = '#/p/qf'; await sleep(150);
-    log(txt(W, '#view').includes('Decisione di oggi') && all(W, '.decgrid .dec').length === 2, 'cruscotto: card "Decisione di oggi" con energia e proteine');
+    log(txt(W, '#view').includes('Consiglio di oggi') && all(W, '.decgrid .dec').length === 2, 'cruscotto: card "Consiglio di oggi" con energia e proteine');
     // home e calcolo rapido
     W.location.hash = '#/'; await sleep(100);
     log(txt(W, '#view').includes('Calcolo rapido'), 'home: pulsante "Calcolo rapido"');
@@ -302,7 +302,7 @@ async function run() {
     DB().patients.push(nvp); W.eval('save()');
     W.location.hash = '#/p/nv'; await sleep(200);
     log(txt(W, '#title') === 'Cruscotto' && all(W, '.banner .av').length === 1 && txt(W, '.bn-t') === 'nv' && all(W, '.bnav a:not(.x)').length === 5 && all(W, '.bnav a').length === 7 && all(W, '.fab').length === 1 && W.document.body.classList.contains('has-nav'), 'navigazione: titolo "Cruscotto", banner con avatar, barra a 5 voci (più Giornate e Profilo sul computer) e pulsante +');
-    log(txt(W, '#view').includes('Da guardare oggi') && txt(W, '#view').includes('Decisione di oggi'), 'riepilogo: "Decisione di oggi" e "Da guardare oggi"');
+    log(txt(W, '#view').includes('Da guardare oggi') && txt(W, '#view').includes('Consiglio di oggi'), 'riepilogo: "Consiglio di oggi" e "Da guardare oggi"');
     const clk = el => el.dispatchEvent(new W.MouseEvent('click', { bubbles: true }));
     clk(W.document.querySelector('.fab')); await sleep(200);
     log(W.location.hash === '#/p/nv/q/3' && !!W.document.querySelector('form[data-mode=q]') && !W.document.querySelector('.bnav') && W.document.body.classList.contains('has-live') && !W.document.body.classList.contains('has-nav'), 'pulsante +: apre direttamente la giornata 3 in versione rapida; nella giornata la barra inferiore lascia il posto alla barra dei risultati');
@@ -441,7 +441,7 @@ async function run() {
     W.location.hash = '#/p/tr2/tendenze'; await sleep(150);
     log(all(W, '.bnav a:not(.x)').length === 5 && all(W, '.bnav a.on').length === 1 && txt(W, '.bnav a.on').includes('Esami'), 'vecchio indirizzo «tendenze» → pagina Esami, barra con la voce attiva');
     log(all(W, 'tbody tr').length >= 8 && all(W, 'details.ins').length >= 8 && !/NaN|undefined/.test(txt(W, '#view')), 'scheda Tendenze: tabella (' + all(W, 'tbody tr').length + ' righe) e ' + all(W, 'details.ins').length + ' consigli, senza NaN');
-    log(txt(W, '#view').includes('Cosa fare') && txt(W, '#view').includes('Perché'), 'consigli con "Cosa fare" e "Perché"');
+    log(['Consiglio:', 'Che cosa significa:', 'Perché:'].every(x => txt(W, '#view').includes(x)), 'consigli con «Consiglio», «Che cosa significa» e «Perché»');
     const dd = W.document.documentElement; log(dd.scrollWidth <= W.innerWidth, `larghezza scheda Tendenze: ${dd.scrollWidth}px <= ${W.innerWidth}px`);
     W.location.hash = '#/p/tr1'; await sleep(150);
     log(txt(W, '#view').includes('Quadro d\'insieme: risposta metabolica favorevole'), 'riepilogo mostra il quadro d\'insieme delle tendenze');
@@ -585,7 +585,7 @@ async function run() {
     const v9_ap = v1_NT.APPR, v9_REFS = W.eval('REFS');
     log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 5, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 5 punti del protocollo da chiarire');
     W.location.hash = '#/p/demo-sah/approccio'; await sleep(300);
-    log(txt(W, '#view').includes('Decisione di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && txt(W, '#view').includes('Punti del protocollo da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede, regole etichettate e punti da chiarire');
+    log(txt(W, '#view').includes('Consiglio di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && txt(W, '#view').includes('Punti del protocollo da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede, regole etichettate e punti da chiarire');
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(!!W.document.querySelector('a[href$="/approccio"]'), 'approccio: link dal Cruscotto');
     const v9_h = await (await fetch('../assets/approccio.js')).text();
@@ -688,6 +688,20 @@ async function run() {
     W.location.hash = '#/regole'; await sleep(200);
     log(v1_NT.ENDO.every(b => b[1].every(r => ['fonte', 'app', 'mis'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && txt(W, '#r-endocrino').includes('Langouche 2023') && txt(W, '#r-endocrino').includes('Vespa 2013') && txt(W, '#r-endocrino').includes('non coincidono'), 'regole: asse endocrino con etichette, fonti e differenze');
     log(!VIETATE.test(await (await fetch('../assets/esami.js')).text()), 'esami: nessun nome di studio nel codice');
+
+    // consigli di tendenza: se salire, mantenere o ridurre lo dice solo il consiglio di oggi
+    const coP = DB().patients.find(x => x.id === 'demo-sah'), coAV = /valuta un avanzamento|avanzamento graduale|è plausibile|Mantieni la strategia|Mantieni il target|Mantieni o riduci/i;
+    let coOk = true, coQ = 0, coAcuta = null;
+    for (let n = 2; n <= 14; n++) {
+      const p = JSON.parse(JSON.stringify(coP)); for (const g of Object.keys(p.days)) if (+g > n) delete p.days[g];
+      const dec = v1_NT.decisione(p, n, p.days[n]), tr = W.trendAdvice(p), q = tr.find(x => x.quadro);
+      if (tr.some(x => coAV.test(x.adv))) coOk = false;
+      if (q) { coQ++; if (!q.adv.startsWith(`Energia: «${dec.energia.titolo}». Proteine: «${dec.proteine.titolo}».`)) coOk = false; if (n === 13) coAcuta = q; }
+    }
+    log(coOk && coQ >= 10, `consigli: in ${coQ} giorni il quadro d'insieme riporta il consiglio di oggi e nessuna scheda invita ad avanzare`);
+    log(!!coAcuta && coAcuta.x.includes('ancora in fase acuta'), 'consigli: la fase calcolata (non scritta a mano) viene riconosciuta come acuta');
+    W.location.hash = '#/p/demo-sah/esami'; await sleep(300);
+    log(txt(W, '#view').includes('Consiglio di oggi: Energia: «') && txt(W, '#view').includes('lo propone solo il «Consiglio di oggi»'), 'consigli: la pagina Esami rimanda al consiglio di oggi');
     // pagina Nutrizione fornita del paziente simulato
     const v2_st = v1_NT.nutrStat(DB().patients[0]);
     log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');
