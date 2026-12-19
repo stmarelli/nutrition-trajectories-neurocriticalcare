@@ -186,6 +186,10 @@ async function run() {
     log(dF.energia.az === 'sali' && dF.proteine.az === 'sali' && dF.energia.testo.includes('80–100%'), `decisione favorevole: energia ${dF.energia.az}, proteine ${dF.proteine.az} (PCR in calo, UCR stabile, BA in miglioramento, GI ok)`);
     const dU = W.decisione(qu, 3, qu.days[3]);
     log(dU.energia.az === 'riduci' && dU.energia.tone === 'bad' && dU.proteine.az === 'riduci' && dU.proteine.testo.includes('Urea più che') === false, `decisione sfavorevole: energia ${dU.energia.az} (fosforo 1,8), proteine ${dU.proteine.az}`);
+    // urea più che raddoppiata dopo più proteine: si torna indietro in qualsiasi giorno, alle proteine di prima
+    const ud = gg('ud', { 1: { ...base3, prot: 40, uun: 1000, urea_i: 30, urea_f: 30 }, 2: { ...base3, prot: 80, uun: 1000, urea_i: 45, urea_f: 45 }, 3: { ...base3, prot: 100, uun: 1000, urea_i: 65, urea_f: 65 } });
+    const uP = W.decisione(ud, 3, ud.days[3]).proteine;
+    log(uP.az === 'riduci' && uP.testo.includes('scelta dell\'app') && uP.testo.includes('Prima dell\'aumento: 0,50 g/kg (giorno 1)'), `urea più che raddoppiata al giorno 3: «${uP.titolo}», scelta dell'app, con le proteine di prima`);
     // UCR in aumento dopo un aumento proteico (urea non raddoppiata): mantieni fino al giorno 10, torna indietro dopo
     const uc = g0 => gg('uc' + g0, { [g0]: { ...base3, prot: 40, uun: 1000, urea_i: 35, urea_f: 35 }, [g0 + 1]: { ...base3, prot: 80, uun: 1000, urea_i: 40, urea_f: 40 }, [g0 + 2]: { ...base3, prot: 100, uun: 1000, urea_i: 55, urea_f: 55 } });
     const ucP = g0 => { const p = uc(g0); return W.decisione(p, g0 + 2, p.days[g0 + 2]).proteine; };
