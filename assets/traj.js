@@ -379,12 +379,16 @@
   // Rampa di rialimentazione (rischio moderato o severo): tetto di energia nei primi giorni di nutrizione.
   // Per 48 h 5 kcal/kg (severo) o 10 (moderato), poi +33% del fabbisogno ogni 2 giorni (protocollo 6.2–6.3).
   // Scelte dell'app: fabbisogno = REE di riferimento, passo di 2 giorni, giorno 1 = primo giorno con energia da nutrizione inserita.
+  // Giorno di nutrizione: 1 = primo giorno con energia da nutrizione inserita (anche se non è ancora iniziata)
+  NT.giornoNutr = function (p, n) {
+    const avvio = dayNums(p).find(g => g <= n && p.days[g].kcal > 0);
+    return { avvio: avvio == null ? null : avvio, giorno: avvio == null ? 1 : n - avvio + 1 };
+  };
   NT.rampa = function (p, n, c) {
     const level = refeeding(p).level; if (level === 'basso') return null;
-    const avvio = dayNums(p).find(g => g <= n && p.days[g].kcal > 0);
-    const giorno = avvio == null ? 1 : n - avvio + 1, pieno = c.refKcal / c.cw;
+    const { avvio, giorno } = NT.giornoNutr(p, n), pieno = c.refKcal / c.cw;
     const kg = (level === 'severo' ? 5 : 10) + Math.floor((giorno - 1) / 2) * pieno / 3;
-    return kg >= pieno ? null : { level, giorno, avvio: avvio == null ? null : avvio, kg, kcal: kg * c.cw };
+    return kg >= pieno ? null : { level, giorno, avvio, kg, kcal: kg * c.cw };
   };
 
   // Obiettivo energetico di fase in % del REE (protocollo di reparto e consenso 2023): acuta o rientro 70%, subacuta 80–100%, recupero 100%

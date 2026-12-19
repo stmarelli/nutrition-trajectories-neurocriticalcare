@@ -592,7 +592,7 @@ async function run() {
     log(v9_v.includes('Da valutare') && v9_v.includes('oltre il giorno 5') && !v9_v.includes('Da integrare') && v9_v.includes('Vitamina K: 1 fiala a settimana'), 'approccio: NE sotto obiettivo oltre il giorno 5 → «Da valutare» (il protocollo non dice come proseguire), vitamina K settimanale');
     log(!ap('ap9', {}).includes('Tiamina') && ap('ap9', {}).includes('Nessuna giornata registrata'), 'approccio: senza giornate invita a inserire la prima');
     const v9_ap = v1_NT.APPR, v9_REFS = W.eval('REFS');
-    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 2, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 2 punti del protocollo da chiarire');
+    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 1, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 1 punto del protocollo da chiarire');
     W.location.hash = '#/p/demo-sah/approccio'; await sleep(300);
     log(txt(W, '#view').includes('Consiglio di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && txt(W, '#view').includes('Punti del protocollo da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede, regole etichettate e punti da chiarire');
     W.location.hash = '#/p/demo-sah'; await sleep(250);
@@ -833,6 +833,21 @@ async function run() {
       const viste = [];
       for (const h of ['#/p/cr', '#/p/cr/nutrizione', '#/p/cr/esami']) { W.location.hash = h; await sleep(200); viste.push(txt(W, '#view')); }
       log(viste.every(v => !/NaN|undefined/.test(v)) && viste[0].includes('target in CRRT') && viste[1].includes('Proteine sotto il target in CRRT'), 'CRRT: cruscotto, nutrizione ed esami coerenti, senza NaN');
+    }
+
+    // ---------- tiamina: 7 giorni dal primo giorno di nutrizione ----------
+    {
+      const pz = (n, extra, primo = 1) => ({ id: 'ti', code: 'TI', sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', rf_peso: 'Severo', ...extra,
+        days: Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, { fase: 'Subacuta', via: i + 1 < primo ? 'Digiuno' : 'SNG', kcal: i + 1 < primo ? 0 : 1600, prot: 80, p: 3 }])) });
+      const voce = q => new DOMParser().parseFromString(W.NT.approccio(q), 'text/html').body.textContent.replace(/\s+/g, ' ');
+      const FINE = 'Lo schema del protocollo arriva al giorno 7: oggi';   // frase che compare solo nello stato concluso
+      const g7 = voce(pz(7)), g8 = voce(pz(8)), tardi = voce(pz(9, {}, 3)), prima = voce(pz(2, {}, 3));
+      log(g7.includes('Indicata dal protocollo') && g7.includes('giorno 7 di nutrizione, dal giorno 1') && !g7.includes(FINE), 'tiamina: al giorno 7 di nutrizione ancora indicata');
+      log(g8.includes(FINE) && !g8.includes('Indicata dal protocollo') && g8.includes('Schema dei primi 7 giorni concluso') && !g8.includes('Dai tiamina'), 'tiamina: dal giorno 8 schema concluso, anche nel riquadro della rialimentazione');
+      log(tardi.includes('giorno 7 di nutrizione, dal giorno 3') && !tardi.includes(FINE) && prima.includes('nutrizione non ancora iniziata') && prima.includes('Indicata dal protocollo'), 'tiamina: si conta dal primo giorno di nutrizione; prima di iniziare è indicata');
+      const fos = pz(10); fos.days[10].p = 1.5;
+      const vf = voce(fos), crrt = pz(9); crrt.days[9].crrt = 'Sì';
+      log(vf.includes('Indicata dal protocollo') && vf.includes('lo schema si ripete') && voce(crrt).includes('In CRRT resta la vitamina B1 25–100 mg/die'), 'tiamina: torna indicata con fosforo < 2,0; in CRRT resta la B1');
     }
 
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------

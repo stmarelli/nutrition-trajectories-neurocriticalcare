@@ -18,7 +18,8 @@
     ] },
     tiamina: { icona: 'droplet', eb: 'Vitamina B1', titolo: 'Tiamina', righe: [
       R('prot', 'Rischio di rialimentazione moderato o severo, e alcolismo: tiamina 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7 (protocollo 6.3 e 6.12).', ['protocollo']),
-      R('fonte', 'La linea guida ESPEN sui micronutrienti suggerisce 100–300 mg/die per almeno 3–4 giorni dall\'ingresso in terapia intensiva (riportata da de Man 2025); non ci sono prove a favore di dosi farmacologiche prolungate. Il protocollo arriva al giorno 7: è una differenza di durata, non di dose.', ['deman25']),
+      R('fonte', 'La linea guida ESPEN sui micronutrienti suggerisce 100–300 mg/die per almeno 3–4 giorni dall\'ingresso in terapia intensiva (riportata da de Man 2025); non ci sono prove a favore di dosi farmacologiche prolungate. Lo schema del protocollo fino al giorno 7 rispetta questo minimo.', ['deman25']),
+      R('app', 'I 7 giorni si contano dal primo giorno di nutrizione (il protocollo non dice da quando): poi la voce passa a «Schema concluso», salvo un nuovo fosforo < 2,0 mg/dl.', ['protocollo']),
       R('fonte', 'Fattori di rischio di carenza (de Man 2025, tab. 2): età > 65 anni, malnutrizione precedente, alcol, diabete, degenza prolungata, terapia sostitutiva renale, rialimentazione, diuretici. Il 10–40% dei pazienti critici ha tiamina bassa all\'ingresso; la NE standard contiene tiamina e previene nuove carenze.', ['deman25']),
       R('fonte', 'Dosi alte nello shock settico, da sole o con idrocortisone e vitamina C, non hanno ridotto la mortalità in modo coerente; ESPEN 2023 non trova beneficio clinico negli RCT di qualità su vitamina C più tiamina.', ['deman25', 'espen23']),
     ] },
@@ -55,7 +56,6 @@
 
   // Punti del protocollo che si contraddicono o non coincidono con la letteratura: segnalati, non risolti
   NT.APPR_CHIARIRE = [
-    'Tiamina: il protocollo arriva al giorno 7, la linea guida ESPEN sui micronutrienti riportata da de Man 2025 a 3–4 giorni.',
     'Glutammina: il protocollo la prevede nel politrauma e ESPEN 2023 nel trauma critico per via enterale (grado 0); Gunst 2018 e la rianalisi di REDOXS invitano alla cautela, soprattutto con insufficienza d\'organo e carico azotato alto.',
   ];
 
@@ -70,13 +70,18 @@
     const capAKI = d.aki === 'Sì, senza CRRT' && d.crrt !== 'Sì', fosfGrave = pos(d.p) && d.p < 2.0, acuta = dec.fase === 0 || dec.st.rientro;
     const rischio = rf.level !== 'basso';
 
+    // lo schema della tiamina dura i primi 7 giorni di nutrizione (scelta di reparto: si contano dal primo giorno di nutrizione)
+    const gn = NT.giornoNutr(p, n), concluso = gn.giorno > 7;
+    const quando = gn.avvio == null ? 'nutrizione non ancora iniziata' : `giorno ${gn.giorno} di nutrizione, dal giorno ${gn.avvio}`;
     const rialim = !rischio && !fosfGrave ? stt('ok', 'Rischio basso', `Rischio di rialimentazione basso${isFinite(rf.bmi) ? ' (BMI ' + fmt(rf.bmi, 1) + ')' : ''}: nutrizione standard, aumento di 20 ml/h ogni 12 ore fino a regime (protocollo).`)
       : stt(rf.level === 'severo' || fosfGrave ? 'bad' : 'warn', fosfGrave && !rischio ? 'Fosforo basso' : 'Rischio ' + rf.level,
-          `${rischio ? 'Rischio di rialimentazione ' + rf.level + ' dal profilo.' : ''}${fosfGrave ? ' Fosforo ' + fmt(d.p, 1) + ' mg/dl (< 2,0): segnale di rialimentazione.' : ''} Dai tiamina, controlla e correggi fosfato, magnesio e potassio, e non superare la rampa del protocollo.`,
+          `${rischio ? 'Rischio di rialimentazione ' + rf.level + ' dal profilo.' : ''}${fosfGrave ? ' Fosforo ' + fmt(d.p, 1) + ' mg/dl (< 2,0): segnale di rialimentazione.' : ''} ${concluso && !fosfGrave ? 'Schema dei primi 7 giorni concluso: continua a controllare fosfato, magnesio e potassio.' : 'Dai tiamina, controlla e correggi fosfato, magnesio e potassio, e non superare la rampa del protocollo.'}`,
           !rischio ? [] : [dec.rampa ? `Tetto di oggi ${fmt(dec.rampa.kg, dec.rampa.kg % 1 ? 1 : 0)} kcal/kg (≈ ${fmt(dec.rampa.kcal)} kcal/die): ${rf.level === 'severo' ? 5 : 10} kcal/kg per 48 ore, poi +33% del fabbisogno ogni 2 giorni (6.2–6.3).` : 'Rampa di rialimentazione conclusa: valgono gli obiettivi di fase.']);
 
     const tRisk = [p.age > 65 ? 'età > 65 anni' : '', d.crrt === 'Sì' ? 'terapia sostitutiva renale' : '', p.rf_comorb && p.rf_comorb !== 'Assente' ? 'comorbidità ad alto rischio segnata (può includere l\'alcolismo)' : ''].filter(Boolean);
-    const tiamina = rischio || fosfGrave ? stt('warn', 'Indicata dal protocollo', 'Tiamina 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7.', [rischio ? 'Rischio di rialimentazione ' + rf.level : '', fosfGrave ? 'Fosforo ' + fmt(d.p, 1) + ' mg/dl' : ''].filter(Boolean).concat(tRisk.length ? ['Anche: ' + tRisk.join(', ')] : []))
+    const anche = tRisk.length ? ['Anche: ' + tRisk.join(', ')] : [];
+    const tiamina = fosfGrave || (rischio && !concluso) ? stt('warn', 'Indicata dal protocollo', `Tiamina 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7.${fosfGrave && concluso ? ' Nuovo calo del fosforo dopo il giorno 7: lo schema si ripete (scelta dell\'app).' : ''}`, [rischio ? 'Rischio di rialimentazione ' + rf.level : '', fosfGrave ? 'Fosforo ' + fmt(d.p, 1) + ' mg/dl' : '', 'Oggi: ' + quando].filter(Boolean).concat(anche))
+      : rischio ? stt('ok', 'Schema concluso', `Lo schema del protocollo arriva al giorno 7: oggi è il ${quando}.${d.crrt === 'Sì' ? ' In CRRT resta la vitamina B1 25–100 mg/die (6.12).' : ''}`, anche)
       : tRisk.length ? stt('', 'Da valutare', 'Nessun criterio del protocollo, ma ci sono fattori di rischio di carenza (de Man 2025): decide il medico.', tRisk)
       : stt('ok', 'Nessun motivo nei dati', 'Nessun criterio del protocollo né fattore di rischio di carenza tra i dati inseriti. Alcolismo noto: stesso schema del protocollo (l\'app non ha un campo dedicato).');
 
