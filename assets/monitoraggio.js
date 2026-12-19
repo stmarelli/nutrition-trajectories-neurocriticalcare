@@ -24,7 +24,7 @@
     ['Azoto, peso e tolleranza', [
       R('fonte', 'Berger 2019: urea plasmatica tre volte a settimana; urea urinaria una volta a settimana se non c\'è insufficienza renale.', ['berger19']),
       R('prot', 'Ristagno gastrico ogni 6 ore (6.6). Con insufficienza renale acuta: attenzione all\'urea dopo ogni aumento delle proteine, al bilancio idrico e al sodio (6.12).', ['protocollo']),
-      R('app', 'Con AKI o CRRT l\'app chiede urea e creatinina ogni giorno. Ripropone il bilancio azotato anche quando le proteine cambiano di almeno 0,2 g/kg rispetto all\'ultimo calcolato.', []),
+      R('app', 'Urea e creatinina ogni giorno per tutti (checklist 6.10, come in reparto), anche se il 6.8 le indica settimanali dopo i primi giorni. L\'app ripropone il bilancio azotato anche quando le proteine cambiano di almeno 0,2 g/kg rispetto all\'ultimo calcolato.', ['protocollo']),
     ]],
     ['Vitamine, oligoelementi e altri dosaggi', [
       R('prot', 'Dopo la 2ª settimana: 25-OH vitamina D, folati e vitamina B12 (6.8).', ['protocollo']),
@@ -33,7 +33,7 @@
       R('fonte', 'Berger 2019: ammoniemia se lo stato di coscienza peggiora senza spiegazione; prealbumina una volta a settimana insieme alla PCR (non richiesta dal protocollo, non inserita nell\'app).', ['berger19']),
     ]],
     ['Misure e traiettoria', [
-      R('app', 'La proposta di fase usa solo marcatori di al massimo 2 giorni: per questo l\'app suggerisce PCR, urea e creatinina almeno ogni 2 giorni, anche quando il protocollo non li chiede.', []),
+      R('app', 'La proposta di fase usa solo marcatori di al massimo 2 giorni: per questo l\'app suggerisce la PCR almeno ogni 2 giorni, anche quando il protocollo non la chiede.', []),
       R('app', 'Calorimetria, ecografia, IGF-1, ormoni ed emocromo con formula seguono le finestre del protocollo di misura (ricerca). IGF-1 e ormoni non guidano la prescrizione.', []),
     ]],
   ];
@@ -41,7 +41,6 @@
   // Differenze tra protocollo e letteratura: mostrate, non risolte
   NT.MON_DIFF = [
     'Trigliceridi e AST/ALT: ogni settimana nel protocollo, due volte a settimana in Berger 2019.',
-    'Urea plasmatica: ogni settimana dopo i primi giorni nel protocollo, tre volte a settimana in Berger 2019.',
     'Fosfato e magnesio: settimanali dopo i primi giorni nel protocollo; in Berger 2019 il fosfato resta quotidiano per la prima settimana e il magnesio ogni giorno.',
   ];
 
@@ -70,7 +69,7 @@
       v('Potassio', [['k']], 1, 'revisione di ogni mattina (6.10)'),
       v('Sodio', [['na']], 1, 'revisione di ogni mattina (6.10)'),
       v('Calcio', [['ca']], 7, 'ingresso e poi settimanale (6.8)'),
-      v('Urea e creatinina', [['creat'], ['urea_f', 'urea_i']], inizio || renale ? 1 : 7, renale ? 'AKI o CRRT' : inizio ? inizioTxt : 'settimanale (6.8); Berger 2019: urea tre volte a settimana'),
+      v('Urea e creatinina', [['creat'], ['urea_f', 'urea_i']], 1, renale ? 'AKI o CRRT' : 'ogni giorno (6.10)'),
       v('Glicemia', [['glic_media', 'glic_max']], 1, 'ogni giorno (6.10); Berger 2019: almeno due volte al giorno'),
       v('Trigliceridi', [['tg']], tgStretti ? 3 : 7, tgStretti ? [d.propofol > 0 ? 'propofol' : '', np ? 'NP' : '', tgAlto ? 'ultimo valore > 400 mg/dl' : ''].filter(Boolean).join(', ') : 'settimanale (6.8); Berger 2019: due volte a settimana'),
       v('AST e ALT', [['ast'], ['alt']], np ? 3 : 7, np ? 'NP' : 'settimanale (6.8); Berger 2019: due volte a settimana'),
@@ -102,8 +101,6 @@
     // utile alla proposta di fase (scelta dell'app): solo se il protocollo non lo chiede già oggi
     const gPcr = ultima(p, n, [['pcr']]);
     if (gPcr == null || n - gPcr >= 2) out.app.push({ nome: 'PCR', ult: gPcr });
-    const gU = ultima(p, n, [['creat'], ['urea_f', 'urea_i']]);
-    if ((gU == null || n - gU >= 2) && !out.fare.some(v => v.nome === 'Urea e creatinina')) out.app.push({ nome: 'Urea e creatinina', ult: gU });
     return out;
   };
 

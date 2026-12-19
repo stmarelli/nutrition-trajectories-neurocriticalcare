@@ -616,8 +616,8 @@ async function run() {
     log(['Fosfato', 'Magnesio', 'Potassio', 'Sodio', 'Calcio', 'Urea e creatinina', 'Glicemia', 'Trigliceridi', 'AST e ALT', 'Albumina', 'Azoto urinario (24 h)', 'Peso', 'Bilancio idrico'].every(x => m1.fare.includes(x))
       && ['25-OH vitamina D', 'Folati', 'Vitamina B12'].every(x => m1.poi.includes(x)) && !m1.fare.includes('Ristagno gastrico'), 'dosare: all\'ingresso tutto il pannello del protocollo è da fare, vitamine solo dopo la seconda settimana, niente ristagno senza NE gastrica');
     const m5 = mo('mo2', mg5({}));
-    log(['Potassio', 'Sodio', 'Glicemia', 'Ristagno gastrico'].every(x => m5.fare.includes(x)) && ['Fosfato', 'Magnesio', 'Urea e creatinina', 'Trigliceridi', 'AST e ALT', 'Calcio', 'Azoto urinario (24 h)', 'Peso'].every(x => m5.ok.includes(x)), 'dosare: giorno 5 a basso rischio → quotidiani K, Na, glicemia e ristagno; il resto è settimanale');
-    log(m5.app.includes('PCR') && m5.app.includes('Urea e creatinina'), 'dosare: PCR e urea/creatinina suggerite per la fase se più vecchie di 2 giorni (riquadro a parte)');
+    log(['Potassio', 'Sodio', 'Glicemia', 'Urea e creatinina', 'Ristagno gastrico'].every(x => m5.fare.includes(x)) && ['Fosfato', 'Magnesio', 'Trigliceridi', 'AST e ALT', 'Calcio', 'Azoto urinario (24 h)', 'Peso'].every(x => m5.ok.includes(x)), 'dosare: giorno 5 a basso rischio → quotidiani K, Na, glicemia, urea, creatinina e ristagno; il resto è settimanale');
+    log(m5.app.includes('PCR') && !m5.app.includes('Urea e creatinina'), 'dosare: PCR suggerita per la fase se più vecchia di 2 giorni (riquadro a parte); urea e creatinina sono già quotidiane');
     const m5r = mo('mo3', mg5({}), { rf_peso: 'Severo' });
     log(['Fosfato', 'Magnesio', 'Urea e creatinina'].every(x => m5r.fare.includes(x)), 'dosare: con rischio di rialimentazione fosfato, magnesio e funzione renale quotidiani fino al giorno 7');
     log(mo('mo4', { 1: { ...lab, p: 2.2 }, 5: {} }).fare.includes('Fosfato'), 'dosare: fosfato sotto 2,5 mg/dl → quotidiano');
@@ -634,7 +634,7 @@ async function run() {
     log(m17.includes('CRRT da 16 giorni') && !/NaN|undefined|Infinity/.test(m17), 'dosare: CRRT oltre 14 giorni → rame, selenio e zinco da considerare');
     const m0 = moTxt('mo11', {});
     log(m0.includes('Da richiedere subito') && m0.includes('trigliceridi') && !/NaN|undefined/.test(m0), 'dosare: senza giornate mostra il pannello d\'ingresso');
-    log(v1_NT.MON.every(b => b[1].every(r => ['fonte', 'adatt', 'app', 'prot'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.MON_DIFF.length === 3, 'dosare: ogni regola ha etichetta e fonti esistenti, differenze protocollo/letteratura dichiarate');
+    log(v1_NT.MON.every(b => b[1].every(r => ['fonte', 'adatt', 'app', 'prot'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.MON_DIFF.length === 2, 'dosare: ogni regola ha etichetta e fonti esistenti, differenze protocollo/letteratura dichiarate');
     W.location.hash = '#/p/demo-sah/dosare'; await sleep(300);
     log(txt(W, '#view').includes('Da fare') && txt(W, '#view').includes('Calorimetria, ecografia, IGF-1') && txt(W, '#view').includes('Prossime scadenze') && all(W, '.ck li').length >= 10 && !/NaN|undefined|Infinity/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')) && W.document.documentElement.scrollWidth <= W.innerWidth, 'dosare: pagina del simulato completa e senza scorrimento orizzontale');
     W.location.hash = '#/p/demo-sah'; await sleep(250);

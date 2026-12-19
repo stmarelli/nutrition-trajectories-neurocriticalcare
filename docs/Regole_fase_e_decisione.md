@@ -140,7 +140,7 @@ La pagina divide gli esami dell'ultima giornata in «Da fare», «A posto» e «
 | Fosfato | ogni giorno nei primi 3 giorni, poi ogni 7 | quotidiano fino al giorno 7 con rischio di rialimentazione; quotidiano se ultimo valore < 2,5 mg/dl, con rischio di rialimentazione e NE sotto obiettivo, con CRRT o dopo un rientro in fase acuta |
 | Magnesio | ogni giorno nei primi 3 (o 7) giorni, poi ogni 7 | quotidiano dopo un rientro |
 | Potassio, sodio, glicemia | ogni giorno | |
-| Urea e creatinina | ogni giorno nei primi 3 (o 7) giorni, poi ogni 7 | quotidiane con AKI o CRRT |
+| Urea e creatinina | ogni giorno | |
 | Calcio, albumina, peso, bilancio idrico | ogni 7 giorni | |
 | Trigliceridi | ogni 7 giorni | ogni 3 con propofol, NP o ultimo valore > 400 mg/dl |
 | AST e ALT | ogni 7 giorni | ogni 3 con NP |
@@ -149,9 +149,9 @@ La pagina divide gli esami dell'ultima giornata in «Da fare», «A posto» e «
 | 25-OH vitamina D, folati, B12 | ogni 7 giorni | dal giorno 15 |
 | Rame, selenio, zinco | da considerare | CRRT da più di 14 giorni |
 
-Fonti: protocollo di reparto (6.3, 6.6–6.10, 6.12) per le scadenze; Berger 2019 (tab. 2, testo letto nel manoscritto accettato) dove chiede di più. Differenze mostrate nella pagina e non risolte: trigliceridi e AST/ALT due volte a settimana e urea tre volte a settimana in Berger 2019 contro il controllo settimanale del protocollo; fosfato e magnesio quotidiani più a lungo.
+Fonti: protocollo di reparto (6.3, 6.6–6.10, 6.12) per le scadenze; Berger 2019 (tab. 2, testo letto nel manoscritto accettato) dove chiede di più. Differenze mostrate nella pagina e non risolte: trigliceridi e AST/ALT due volte a settimana in Berger 2019 contro il controllo settimanale del protocollo; fosfato e magnesio quotidiani più a lungo.
 
-Scelte dell'app, da confermare: soglia di 2,5 mg/dl per tenere il fosfato quotidiano; trigliceridi e AST/ALT ogni 3 giorni nelle condizioni indicate; urea e creatinina quotidiane con AKI o CRRT; in un riquadro a parte, PCR e urea/creatinina suggerite se più vecchie di 2 giorni perché servono alla proposta di fase. Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura.
+Confermate in reparto: fosfato ricontrollato il giorno dopo con ultimo valore < 2,5 mg/dl; trigliceridi e AST/ALT ogni 3 giorni nelle condizioni indicate; urea e creatinina ogni giorno per tutti (checklist 6.10; il 6.8 le indica settimanali dopo i primi giorni). Scelta dell'app, da confermare: in un riquadro a parte, PCR suggerita se più vecchia di 2 giorni perché serve alla proposta di fase. Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura.
 
 ## Calorimetria
 
