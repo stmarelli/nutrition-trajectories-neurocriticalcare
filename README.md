@@ -28,6 +28,7 @@ Per provare tutto senza inserire dati: «Prova con un paziente simulato» nella 
 - `index.html`: schema dei campi, calcoli (REE, bilancio azotato, UCR), lettura metabolica, tendenze, grafici e schede della giornata.
 - `assets/traj.js`: fasi, eventi e rientro, tolleranza metabolica, ultimo livello tollerato, risposta all'ultimo aumento, decisione, rivalutazione, prossime misure e grafico della traiettoria.
 - `assets/pages.js`: home, struttura del paziente, Cruscotto e paziente simulato.
+- `assets/ingresso.js`: pagina «Valutazione all'ingresso» (peso e polpaccio, NUTRIC e rischio di rialimentazione, malnutrizione secondo i criteri GLIM, ecografia di partenza).
 - `assets/approccio.js`: pagina «Approccio nutrizionale» (rialimentazione, tiamina, elettroliti, vitamine e oligoelementi, glutammina, Abound) con le dosi del solo protocollo di reparto.
 - `assets/calorimetria.js`: pagina «Calorimetria» (REE di riferimento di oggi e quanto fidarsene, quando rimisurare, andamento delle misure con ciò che è cambiato, alternative senza calorimetro).
 - `assets/esami.js`: pagina «Esami» (traiettorie con cursore comune sullo sfondo delle fasi e degli eventi, asse endocrino, lettura delle tendenze).

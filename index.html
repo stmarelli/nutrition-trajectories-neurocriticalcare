@@ -54,6 +54,7 @@
 <script src="assets/lesioni.js"></script>
 <script src="assets/muscolo.js"></script>
 <script src="assets/approccio.js"></script>
+<script src="assets/ingresso.js"></script>
 <script src="assets/monitoraggio.js"></script>
 <script src="assets/calorimetria.js"></script>
 <script src="assets/esami.js"></script>
@@ -118,6 +119,7 @@ const GROUPS = [
   ]},
   { id: 'peso', title: 'Peso', open: true, fields: [
     { k: 'peso', l: 'Peso del giorno', u: 'kg', min: 20, max: 300, step: 0.1, inc: 0.1 },
+    { k: 'polpaccio', l: 'Circonferenza del polpaccio', u: 'cm', min: 15, max: 70, step: 0.1, inc: 0.5, hint: 'Gamba flessa a 90°, metro non estensibile, nel punto di massima circonferenza. Non viene riportata dal giorno prima.' },
   ]},
   { id: 'ree', title: 'Calorimetria indiretta e scambi gassosi', open: false, fields: [
     { k: 'ree_ic', l: 'REE da calorimetria indiretta', u: 'kcal/die', min: 300, max: 5000, s: 'REE calorimetria' },
@@ -218,6 +220,12 @@ const LABEL = Object.fromEntries(ALL_FIELDS.map(f => [f.k, f.s || f.l]));
 
 // Profilo di rischio del paziente (inserito una volta, all'ingresso)
 const RISK_FIELDS = [
+  { sec: 'Peso e misure all\'ingresso' },
+  { k: 'peso_tipo', l: 'Il peso all\'ingresso è', t: 'sel', o: ['Non indicato', 'Misurato', 'Riferito', 'Stimato'] },
+  { k: 'peso_ab', l: 'Peso abituale, prima di un calo non voluto (kg)', t: 'num', min: 20, max: 300, inc: 0.5, hint: 'Se il peso non è cambiato, scrivi quello di sempre: serve a dire che non c\'è stata perdita.' },
+  { k: 'peso_ab_mesi', l: 'A quanti mesi fa si riferisce il peso abituale', t: 'num', min: 0, max: 60, inc: 1 },
+  { k: 'polpaccio', l: 'Circonferenza del polpaccio (cm)', t: 'num', min: 15, max: 70, inc: 0.5, hint: 'Gamba flessa a 90°, metro non estensibile, nel punto di massima circonferenza.' },
+  { k: 'edema', l: 'Edema delle gambe', t: 'sel', o: ['Non indicato', 'No', 'Sì'] },
   { sec: 'Rischio nutrizionale (NUTRIC, senza IL-6)' },
   { k: 'apache', l: 'APACHE II', t: 'num', min: 0, max: 71 },
   { k: 'sofa', l: 'SOFA', t: 'num', min: 0, max: 24 },
@@ -259,6 +267,9 @@ const REFS = {
   dickerson16: 'Dickerson RN. Nitrogen balance and protein requirements for critically ill older patients. Nutrients 2016 (revisione; estremi da completare).',
   kim20: 'Kim TJ et al. Optimizing nitrogen balance is associated with better outcomes in neurocritically ill patients. Nutrients 2020;12(10):3137. doi:10.3390/nu12103137 (estremi dalle tue note).',
   heyland11: 'Heyland DK et al. Identifying critically ill patients who benefit the most from nutrition therapy: the development and initial validation of a novel risk assessment tool (NUTRIC). Crit Care 2011;15(6):R268.',
+  cederholm19: 'Cederholm T, Jensen GL, Correia MITD et al. GLIM criteria for the diagnosis of malnutrition – A consensus report from the global clinical nutrition community. Clin Nutr 2019;38:1-9. doi:10.1016/j.clnu.2018.08.002',
+  cederholm25: 'Cederholm T, Jensen GL, Correia MITD et al. The GLIM consensus approach to diagnosis of malnutrition: A 5-year update. Clin Nutr 2025;49:11-20. doi:10.1016/j.clnu.2025.03.018',
+  barazzoni22: 'Barazzoni R, Jensen GL, Correia MITD et al. Guidance for assessment of the muscle mass phenotypic criterion for the Global Leadership Initiative on Malnutrition (GLIM) diagnosis of malnutrition. Clin Nutr 2022;41:1425-1433. doi:10.1016/j.clnu.2022.02.001',
   protocollo: 'Protocollo di reparto PRO.Nria.2, rev. 0 del 15.05.2026 (gestione nutrizionale del paziente neuro-rianimatorio).',
   zhu22: 'Zhu YB, Yao Y, Xu Y, Huang HB. Nitrogen balance and outcomes in critically ill patients: a systematic review and meta-analysis. Front Nutr 2022 (22 ago). doi:10.3389/fnut.2022.961207',
   lauwers25: 'Lauwers C et al. Early phosphate changes as potential indicator of unreadiness for artificial feeding: a secondary analysis of the EPaNIC RCT. Crit Care 2025;29:48. doi:10.1186/s13054-025-05273-2',
@@ -570,13 +581,24 @@ function nutric(p) {
           + (p.sofa < 6 ? 0 : p.sofa < 10 ? 1 : 2) + (p.comorb >= 2 ? 1 : 0) + (p.giorniPre >= 1 ? 1 : 0);
   return { score: s, high: s >= 5 };
 }
+// Perdita di peso prima del ricovero, dal peso abituale: null se mancano i dati
+function caloPeso(p) {
+  if (!(p.peso_ab > 0) || p.peso_ab_mesi == null || !(p.peso > 0)) return null;
+  return { pct: Math.round((p.peso_ab - p.peso) / p.peso_ab * 10000) / 100, mesi: p.peso_ab_mesi };
+}
 // Rischio di rialimentazione: severo se ≥1 criterio severo; moderato se ≥2 criteri moderati. Il BMI è calcolato.
+const RF_NOMI = [['rf_peso', 'Perdita di peso'], ['rf_apporto', 'Apporto ridotto prima del ricovero'], ['rf_elettr', 'Elettroliti'], ['rf_tessuto', 'Perdita di muscolo o grasso'], ['rf_comorb', 'Comorbidità ad alto rischio']];
 function refeeding(p) {
-  const b = bmi(p.peso, p.height);
-  const v = ['rf_peso', 'rf_apporto', 'rf_elettr', 'rf_tessuto', 'rf_comorb'].map(k => p[k] || 'Assente');
-  v.push(b < 16 ? 'Severo' : b < 18.5 ? 'Moderato' : 'Assente');
-  const sev = v.filter(x => x === 'Severo').length, mod = v.filter(x => x === 'Moderato').length;
-  return { level: sev >= 1 ? 'severo' : mod >= 2 ? 'moderato' : 'basso', bmi: b };
+  const b = bmi(p.peso, p.height), cp = caloPeso(p);
+  // perdita di peso calcolata (tabella del protocollo): vale il grado più grave tra il calcolo e la scelta a mano
+  const calc = !cp ? 'Assente' : (cp.mesi <= 3 && cp.pct >= 7.5) || (cp.mesi <= 6 && cp.pct > 10) ? 'Severo' : cp.mesi <= 1 && cp.pct >= 5 ? 'Moderato' : 'Assente';
+  const criteri = RF_NOMI.map(([k, nome]) => {
+    const mano = p[k] || 'Assente';
+    return k === 'rf_peso' && GRAVITA.indexOf(calc) > GRAVITA.indexOf(mano) ? [`${nome} (calcolata)`, calc] : [nome, mano];
+  });
+  criteri.push([`BMI ${fmt(b, 1)}`, b < 16 ? 'Severo' : b < 18.5 ? 'Moderato' : 'Assente']);
+  const presenti = criteri.filter(([, g]) => g !== 'Assente'), sev = presenti.filter(([, g]) => g === 'Severo').length, mod = presenti.length - sev;
+  return { level: sev >= 1 ? 'severo' : mod >= 2 ? 'moderato' : 'basso', bmi: b, criteri: presenti };
 }
 // Target iniziali per stratificazione NUTRIC × rischio di rialimentazione (protocollo, §6.2–6.3)
 function targets(p) {
@@ -1337,7 +1359,8 @@ function tabProfilo(p) {
       <dt>BMI</dt><dd>${fmt(b, 1)} kg/m²</dd><dt>Peso ideale (IBW)</dt><dd>${fmt(ibw(p.sex, p.height), 1)} kg</dd>
       ${b >= 30 ? `<dt>Peso corretto (ABW)</dt><dd>${fmt(calcWeight(p, p.peso).kg, 1)} kg</dd>` : ''}
       <dt>NUTRIC (senza IL-6)</dt><dd>${T ? T.nutric.score + (T.nutric.high ? ' · alto' : ' · basso') : 'dati mancanti'}</dd>
-      <dt>Rischio di rialimentazione</dt><dd>${r.level}</dd></dl>
+      <dt>Rischio di rialimentazione</dt><dd>${r.level}</dd><dt>Malnutrizione (GLIM)</dt><dd>${NT.glimTesto(NT.glim(p))}</dd></dl>
+      <a class="btn" style="margin:12px 8px 0 0" href="#/p/${p.id}/ingresso">Valutazione all'ingresso</a>
       <a class="btn" style="margin:12px 0 0" href="#/p/${p.id}/edit">Modifica anagrafica e rischio</a></div>
     <h2>Condividere questo paziente</h2>
     <div class="card"><p class="hint" style="margin:0 0 10px">Crea un file con questo paziente (giornate, profilo e sigla di chi le ha modificate). Chi lo importa lo unisce al proprio giornata per giornata: vale la modifica più recente. Invialo solo con canali approvati dall'ospedale.</p>
@@ -1357,7 +1380,7 @@ function nuovoCodice() {
 function viewPatientForm(p) {
   const x = p || { code: nuovoCodice(), sex: 'M', dx: DIAGNOSI[0] };
   const rischio = RISK_FIELDS.map(f => f.sec ? `<h3 style="margin-top:20px">${esc(f.sec)}</h3>`
-    : `<label for="${f.k}">${esc(f.l)}</label>${f.t === 'gr' ? `<select id="${f.k}" name="${f.k}">${opts(GRAVITA, x[f.k] || 'Assente')}</select>` : num(f.k, x[f.k], f)}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ''}`).join('');
+    : `<label for="${f.k}">${esc(f.l)}</label>${f.t === 'gr' || f.t === 'sel' ? `<select id="${f.k}" name="${f.k}">${opts(f.o || GRAVITA, x[f.k] || (f.o || GRAVITA)[0])}</select>` : num(f.k, x[f.k], f)}${f.hint ? `<div class="hint">${esc(f.hint)}</div>` : ''}`).join('');
   return { title: p ? 'Modifica anagrafica' : 'Nuovo paziente', back: p ? '#/p/' + p.id + '/profilo' : '#/', html: `
     <form class="card" data-form="patient" data-id="${p ? p.id : ''}">
       <label for="code">Codice fittizio</label>
@@ -1380,7 +1403,7 @@ function submitPatient(form) {
   const dati = { code, sex: f.get('sex'), age: +f.get('age'), height: +f.get('height'), peso: +String(f.get('peso')).replace(',', '.'), dx: f.get('dx') };
   for (const r of RISK_FIELDS.filter(r => r.k)) {
     const v = f.get(r.k);
-    if (r.t === 'gr') dati[r.k] = v; else if (v !== '' && v != null) dati[r.k] = +v; else delete dati[r.k];
+    if (r.t === 'gr' || r.t === 'sel') dati[r.k] = v; else if (v !== '' && v != null) dati[r.k] = +v; else delete dati[r.k];
   }
   let p = db.patients.find(q => q.id === id);
   if (p) { for (const r of RISK_FIELDS.filter(r => r.k && r.t !== 'gr')) if (!(r.k in dati)) delete p[r.k]; Object.assign(p, dati); }
@@ -1404,7 +1427,7 @@ const QSEC = [
     blocks: [{ title: 'Filtro HME e quoziente respiratorio', keys: ['vent_dead', 'rq_ass'] },
              { title: 'VO₂ da Fick (gittata cardiaca e saturazioni)', keys: ['co', 'hb', 'sao2', 'svo2'] },
              { title: 'Ho già un valore misurato (calorimetria o VCO₂ del ventilatore)', keys: ['ree_ic', 'vo2', 'vco2'] }] },
-  { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['kcal_presc', 'prot_presc', 'sosp_h', 'sosp_m', 'gluc', 'citr'], extraTitle: 'Prescritto, sospensioni e altre calorie non nutrizionali (glucosio, citrato)' },
+  { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['polpaccio', 'kcal_presc', 'prot_presc', 'sosp_h', 'sosp_m', 'gluc', 'citr'], extraTitle: 'Polpaccio, prescritto, sospensioni e altre calorie non nutrizionali (glucosio, citrato)' },
   { id: 'q_azo', title: 'Bilancio azotato', icon: 'layers', keys: ['uun', 'diuresi', 'uun_tot', 'urea_i', 'urea_f'], extra: ['tun', 'eff_urea', 'eff_vol', 'n_altro'], extraTitle: 'CRRT, azoto urinario totale, altre perdite' },
   { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg', 'ca', 'ast', 'alt', 'vitd', 'folati', 'b12', 'neut', 'linf', 'cortisolo', 'acth', 'ft3', 'ft4', 'tsh'], extraTitle: 'Altri esami (sodio, calcio, trigliceridi, fegato, albumina, IGF-1, vitamine, emocromo, ormoni)' },
   { id: 'q_gli', title: 'Glicemia e insulina', icon: 'zap', keys: ['ins_h', 'glic_max'], extra: ['glic_media', 'ins'], extraTitle: 'Altri dati glicemici' },

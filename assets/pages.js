@@ -59,8 +59,8 @@
   /* ---------- Paziente ---------- */
   NT.viewPatient = function (p, tab) {
     tab = ALIAS[tab] || tab || 'cruscotto';
-    const corpo = { cruscotto: NT.cruscotto, nutrizione: NT.nutrizione, calorimetria: NT.calorimetria, esami: NT.esami, muscolo: NT.muscolo, approccio: NT.approccio, dosare: NT.dosare, giornate: tabGiornate, profilo: tabProfilo }[tab] || NT.cruscotto;
-    const nome = { cruscotto: 'Cruscotto', nutrizione: 'Nutrizione fornita', calorimetria: 'Calorimetria', esami: 'Trend degli esami', muscolo: 'Ecografia muscolare', approccio: 'Approccio nutrizionale', dosare: 'Cosa dosare e quando', giornate: 'Giornate', profilo: 'Profilo' }[tab] || 'Cruscotto';
+    const corpo = { cruscotto: NT.cruscotto, nutrizione: NT.nutrizione, calorimetria: NT.calorimetria, esami: NT.esami, muscolo: NT.muscolo, approccio: NT.approccio, ingresso: NT.ingresso, dosare: NT.dosare, giornate: tabGiornate, profilo: tabProfilo }[tab] || NT.cruscotto;
+    const nome = { cruscotto: 'Cruscotto', nutrizione: 'Nutrizione fornita', calorimetria: 'Calorimetria', esami: 'Trend degli esami', muscolo: 'Ecografia muscolare', approccio: 'Approccio nutrizionale', ingresso: 'Valutazione all\'ingresso', dosare: 'Cosa dosare e quando', giornate: 'Giornate', profilo: 'Profilo' }[tab] || 'Cruscotto';
     const fab = tab === 'profilo' ? '' : `<button class="fab" data-act="newDay" data-id="${p.id}" aria-label="Nuova giornata">${ic('plus', 26)}</button>`;
     return { title: nome, sub: p.code, back: '#/', pchip: `${avatar(p.code, 26)}${esc(p.code)}`, pchipHref: '#/p/' + p.id, html: NT.banner(p) + corpo(p) + fab, bnav: NT.nav(p, tab) };
   };
@@ -143,7 +143,7 @@
   NT.cruscotto = function (p) {
     const ns = dayNums(p);
     if (!ns.length) return `<div class="card empty">${ic('gauge', 36)}<p><b>Nessuna giornata registrata</b><br>Inserisci la prima giornata: il cruscotto mostrerà fase, traiettoria e consiglio.</p></div>
-      <button class="btn primary" data-act="newDay" data-id="${p.id}">${ic('plus', 18)} Prima giornata</button>${targets(p) ? '' : '<div class="note">Completa il profilo di rischio (NUTRIC e rialimentazione) per avere i target personalizzati. <a href="#/p/' + p.id + '/edit">Modifica profilo</a></div>'}`;
+      <button class="btn primary" data-act="newDay" data-id="${p.id}">${ic('plus', 18)} Prima giornata</button><a class="btn full" href="#/p/${p.id}/ingresso">${ic('user', 18)} Valutazione all'ingresso</a>${targets(p) ? '' : '<div class="note">Completa il profilo di rischio (NUTRIC e rialimentazione) per avere i target personalizzati. <a href="#/p/' + p.id + '/edit">Modifica profilo</a></div>'}`;
     const n = ns[ns.length - 1], d = p.days[n], c = derived(p, d), T = targets(p), dec = NT.decisione(p, n, d), st = dec.st, f = st.fase, riv = NT.rivalutazione(p, n, d);
     const ser = fn => ns.map(g => [g, fn(p.days[g], derived(p, p.days[g]))]).filter(q => q[1] != null && isFinite(q[1]));
     const gf = giorniInFase(p);
@@ -188,9 +188,9 @@
     const nu = T ? T.nutric : null, rf = refeeding(p), ecoS = ser((x, y) => y.qmlt), ecoD = ecoS.length > 1 ? (ecoS[ecoS.length - 1][1] - ecoS[0][1]) / ecoS[0][1] * 100 : null;
     const chi = `<dl><dt>Sesso · età</dt><dd>${esc(p.sex)} · ${fmt(p.age)} anni</dd><dt>Diagnosi</dt><dd>${esc(p.dx)}</dd>
       <dt>BMI · peso calc.</dt><dd>${fmt(bmi(p.peso, p.height), 1)} · ${fmt(c.cw, 1)} kg${c.abw ? ' (ABW)' : ''}</dd>
-      <dt>NUTRIC</dt><dd>${nu ? nu.score + (nu.high ? ' · alto' : ' · basso') : 'da completare'}</dd><dt>Rialimentazione</dt><dd>${rf.level}</dd>
+      <dt>NUTRIC</dt><dd>${nu ? nu.score + (nu.high ? ' · alto' : ' · basso') : 'da completare'}</dd><dt>Rialimentazione</dt><dd>${rf.level}</dd><dt>GLIM</dt><dd>${NT.glimTesto(NT.glim(p))}</dd>
       ${ecoS.length ? `<dt>Muscolo (QMLT)</dt><dd>${fmt(ecoS[ecoS.length - 1][1], 1)} mm${ecoD != null ? ' · ' + (ecoD > 0 ? '+' : '') + fmt(ecoD, 1) + '%' : ''}</dd>` : ''}</dl>
-      ${T ? `<p class="hint">Target di partenza del protocollo: ${T.kcal[0] === T.kcal[1] ? T.kcal[0] : T.kcal[0] + '–' + T.kcal[1]} kcal/kg, ${T.prot[0] === T.prot[1] ? fmt(T.prot[0], 1) : fmt(T.prot[0], 1) + '–' + fmt(T.prot[1], 1)} g/kg. ${esc(T.note)}</p>` : '<p class="hint">Completa il profilo di rischio per avere i target. <a href="#/p/' + p.id + '/edit">Modifica profilo</a></p>'}`;
+      ${T ? `<p class="hint">Target di partenza del protocollo: ${T.kcal[0] === T.kcal[1] ? T.kcal[0] : T.kcal[0] + '–' + T.kcal[1]} kcal/kg, ${T.prot[0] === T.prot[1] ? fmt(T.prot[0], 1) : fmt(T.prot[0], 1) + '–' + fmt(T.prot[1], 1)} g/kg. ${esc(T.note)}</p>` : '<p class="hint">Completa il profilo di rischio per avere i target. <a href="#/p/' + p.id + '/edit">Modifica profilo</a></p>'}<a class="btn full" href="#/p/${p.id}/ingresso">${ic('user', 18)} Valutazione all'ingresso</a>`;
 
     /* come verifico */
     const pr = NT.prossime(p, n);
@@ -247,6 +247,7 @@
       if (g === 12) { d.sosp_h = 3; d.sosp_m = 'gi'; }
       d.k = g >= 10 && g <= 12 ? 3.4 : 4.1; d.mg = 1.9;
       if ([3, 7, 13].includes(g)) Object.assign(d, { ree_ic: g === 3 ? 1650 : g === 7 ? 1720 : 2050, cal_pre: 'Sì', cal_via: 'Tubo endotracheale', cal_modo: 'Controllata', cal_fio2: 40, cal_peep: 6, cal_durata: 25, cal_steady: 'Sì', cal_uso: 'Sì' });
+      if (g === 7 || g === 14) d.polpaccio = g === 7 ? 37 : 36;
       if (g === 4 || g === 11) {
         const f = g === 4 ? 1 : 0.85;       // la seconda misura mostra una perdita di circa il 15%
         for (const l of ['d', 's']) for (const i2 of [1, 2, 3]) { const dj = (i2 - 2) * 0.12; d[`e${l}_rf${i2}`] = +(12.5 * f + dj).toFixed(2); d[`e${l}_vi${i2}`] = +(9.0 * f + dj).toFixed(2); d[`e${l}_csa${i2}`] = +(3.4 * f * f + dj / 4).toFixed(2); }
@@ -259,7 +260,7 @@
       days[g] = d;
     });
     return { id: 'demo-sah', code: 'ESEMPIO-SAH', demo: true, sex: 'M', age: 64, height: 172, peso: 78, dx: 'Emorragia subaracnoidea',
-      apache: 21, sofa: 9, comorb: 1, giorniPre: 0, days, pu: Date.now(), updated: Date.now() };
+      apache: 21, sofa: 9, comorb: 1, giorniPre: 0, peso_tipo: 'Misurato', peso_ab: 79, peso_ab_mesi: 6, polpaccio: 38, edema: 'No', days, pu: Date.now(), updated: Date.now() };
   };
 
   /* ---------- Pagine in arrivo: per ora riusano i contenuti già presenti, nello stesso ordine ---------- */

@@ -113,7 +113,7 @@
   const refs = keys => `<details class="ins info"><summary>Riferimenti completi</summary><p class="src">${[...new Set(keys)].filter(k => REFS[k]).map(k => '• ' + esc(REFS[k])).join('<br>')}</p></details>`;
 
   NT.viewRegole = function () {
-    const sezioni = SEZ.concat([NT.giSezione(), NT.approccioSezione(), NT.monSezione(), NT.calSezione(), NT.endoSezione()]).map(s => {
+    const sezioni = SEZ.concat([NT.giSezione(), NT.approccioSezione(), NT.monSezione(), NT.calSezione(), NT.endoSezione(), NT.ingrSezione()]).map(s => {
       const keys = (s.regole || []).flatMap(r => r.src).concat(s.src || []).concat((s.blocchi || []).flatMap(b => b[1].flatMap(r => r.src)));
       let corpo = '';
       if (s.regole) corpo += `<ul class="rl">${blocchi(s.regole, regola)}</ul>`;

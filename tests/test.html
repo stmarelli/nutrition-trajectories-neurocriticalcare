@@ -518,7 +518,7 @@ async function run() {
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(txt(W, '.tiles').includes('Stoppe 2024') && !txt(W, '.tiles').includes('Paulus'), 'urea/creatinina nel cruscotto: riferimento 20–35 e soglia di allerta 35 (Stoppe 2024)');
     W.location.hash = '#/regole'; await sleep(200);
-    log(all(W, '.rsez').length === 15 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 15 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
+    log(all(W, '.rsez').length === 16 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 15 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
     W.location.hash = '#/'; await sleep(200);
     log(!!W.document.querySelector('a[href="#/regole"]'), 'home: link alla scheda delle regole');
     // AKI senza CRRT: tetto di 0,8 g/kg; focus gastrointestinale
@@ -753,10 +753,50 @@ async function run() {
     log(W.location.hash === '#/p/demo-sah' && DB().patients.length === 1 && DB().patients[0].demo === true, 'pulsante del paziente simulato: crea ESEMPIO-SAH e apre il cruscotto');
 
 
+    {
+    // ---------- valutazione all'ingresso: calo di peso, rialimentazione, GLIM, polpaccio ----------
+    const vi = (extra, days = {}) => ({ id: 'vi', code: 'VI', sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', apache: 22, sofa: 8, comorb: 2, giorniPre: 1, days, ...extra });
+    const rfL = e => W.refeeding(vi(e));
+    const r5 = rfL({ peso: 76, peso_ab: 80, peso_ab_mesi: 1 }), r75 = rfL({ peso: 74, peso_ab: 80, peso_ab_mesi: 3 }), r10 = rfL({ peso: 72, peso_ab: 80, peso_ab_mesi: 6 }), r11 = rfL({ peso: 71, peso_ab: 80, peso_ab_mesi: 6 });
+    log(r5.level === 'basso' && r5.criteri.length === 1 && r5.criteri[0][1] === 'Moderato' && r75.level === 'severo' && r10.criteri.length === 0 && r11.level === 'severo',
+        'calo di peso → rialimentazione: 5% in 1 mese moderato, 7,5% in 3 mesi severo, 10% in 6 mesi no, 11% severo');
+    log(rfL({ rf_peso: 'Severo', peso_ab: 80, peso_ab_mesi: 1 }).level === 'severo' && !rfL({ rf_peso: 'Severo' }).criteri[0][0].includes('calcolata'), 'calo di peso: la scelta a mano più grave resta');
+    const gl = (e, d) => W.NT.glim(vi(e, d));
+    const g1 = gl({ peso: 75, peso_ab: 80, peso_ab_mesi: 6 }), g2 = gl({ peso: 71, peso_ab: 80, peso_ab_mesi: 6 }), g3 = gl({ peso: 75, peso_ab: 80, peso_ab_mesi: 12, polpaccio: 40 }), g4 = gl({ peso: 70, peso_ab: 80, peso_ab_mesi: 12 });
+    log(g1.esito === 'sì' && g1.stadio === 1 && g2.stadio === 2 && g3.esito === 'no' && g4.stadio === 1, 'GLIM calo di peso: 6% in 6 mesi stadio 1, 11% stadio 2, 6% in 12 mesi no, 12,5% in 12 mesi stadio 1');
+    log(gl({ peso: 60 }).stadio === 1 && gl({ peso: 60, age: 75 }).stadio === 2, 'GLIM BMI 19,6: stadio 1 a 54 anni, stadio 2 a 75 anni');
+    const stesso = { peso_ab: 80, peso_ab_mesi: 6 };
+    const c35 = gl({ ...stesso, polpaccio: 35 }), c36 = gl({ ...stesso, polpaccio: 36 }), cF = gl({ ...stesso, sex: 'F', polpaccio: 34.9 });
+    log(c35.cf.corretto === 32 && c35.esito === 'sì' && c35.stadio === null && c36.esito === 'no' && cF.muscolo === true,
+        'polpaccio corretto per il BMI (26,1: −3 cm): 35 cm ridotto (gravità non definibile), 36 cm no; soglia femminile 32');
+    const ed = gl({ ...stesso, polpaccio: 36.5, edema: 'Sì' }), ob = gl({ peso: 125, peso_ab: 125, peso_ab_mesi: 6, polpaccio: 40 }), nulla = gl({});
+    log(ed.esito === 'non valutabile' && ob.cf.ridotto === null && ob.esito === 'non valutabile' && nulla.esito === 'non valutabile' && nulla.mancano.length === 2,
+        'GLIM non valutabile: edema con polpaccio sopra soglia, BMI ≥ 40, dati mancanti');
+    const daG = gl(stesso, { 3: { polpaccio: 34 }, 9: { polpaccio: 33 } });
+    log(daG.cf.v === 34 && daG.cf.giorno === 3 && daG.esito === 'sì', 'polpaccio non nel profilo: vale la prima misura nelle giornate');
+    const tV = W.targets(vi({})), tC = W.targets(vi({ polpaccio: 30 }));
+    log(JSON.stringify(tV) === JSON.stringify(tC), 'la diagnosi GLIM non cambia i target');
+    const dm = W.NT.demo(); DB().patients = [dm, vi({ id: 'vuoto' })]; W.eval('save()');
+    W.location.hash = '#/p/demo-sah/ingresso'; await sleep(250);
+    const vista = txt(W, '#view');
+    log(all(W, '#view .card').length === 4 && vista.includes('criteri non soddisfatti') && vista.includes('Misure nelle giornate') && all(W, '#view table tbody tr').length === 2 && vista.includes('Prima misura al giorno 4') && !/NaN|undefined/.test(vista),
+        'pagina Valutazione all\'ingresso (paziente di esempio): 4 riquadri, GLIM, misure del polpaccio, ecografia');
+    W.location.hash = '#/p/demo-sah'; await sleep(200);
+    log(!!W.document.querySelector('a[href="#/p/demo-sah/ingresso"]') && txt(W, '#view').includes('GLIM'), 'cruscotto: collegamento alla valutazione all\'ingresso e riga GLIM');
+    W.location.hash = '#/p/vuoto/ingresso'; await sleep(200);
+    log(txt(W, '#view').includes('non valutabile') && !/NaN|undefined/.test(txt(W, '#view')), 'pagina di un paziente senza giornate né misure: «non valutabile», senza NaN');
+    W.location.hash = '#/p/vuoto/edit'; await sleep(150);
+    fill(W, 'peso_tipo', 'Riferito'); fill(W, 'peso_ab', 92); fill(W, 'peso_ab_mesi', 3); fill(W, 'polpaccio', 31.5); fill(W, 'edema', 'No');
+    const inviato = submit(W); await sleep(150);
+    const sv = DB().patients.find(q => q.id === 'vuoto');
+    log(inviato && sv.peso_tipo === 'Riferito' && sv.peso_ab === 92 && sv.peso_ab_mesi === 3 && sv.polpaccio === 31.5 && sv.edema === 'No' && W.NT.glim(sv).stadio === 2 && W.refeeding(sv).level === 'severo',
+        'profilo: peso abituale, polpaccio ed edema salvati; calo del 13% in 3 mesi → GLIM stadio 2 e rialimentazione severa');
+    }
+
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------
     W.localStorage.setItem('nutrineuro.v1', JSON.stringify({ version: 2, lastBackup: null, settings: {}, patients: [window.demoPatient] }));
     W.location.reload(); await sleep(400); W = frame.contentWindow;
-    for (const [nome, h] of [['home', '#/'], ['cruscotto', '#/p/demo1'], ['giornate', '#/p/demo1/giornate'], ['nutrizione', '#/p/demo1/nutrizione'], ['calorimetria', '#/p/demo1/calorimetria'], ['esami', '#/p/demo1/esami'], ['muscolo', '#/p/demo1/muscolo'],
+    for (const [nome, h] of [['home', '#/'], ['cruscotto', '#/p/demo1'], ['giornate', '#/p/demo1/giornate'], ['nutrizione', '#/p/demo1/nutrizione'], ['calorimetria', '#/p/demo1/calorimetria'], ['esami', '#/p/demo1/esami'], ['ingresso', '#/p/demo1/ingresso'], ['muscolo', '#/p/demo1/muscolo'],
          ['profilo', '#/p/demo1/profilo'], ['modifica', '#/p/demo1/edit'], ['giornata', '#/p/demo1/d/7'], ['parametri', '#/settings'], ['regole', '#/regole']]) {
       W.location.hash = h; await sleep(150);
       const de = W.document.documentElement;

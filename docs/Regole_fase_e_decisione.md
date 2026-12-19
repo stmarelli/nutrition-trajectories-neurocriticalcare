@@ -180,6 +180,17 @@ Se salire, mantenere o ridurre lo propone solo il «Consiglio di oggi» (prima c
 
 Nessun andamento viene definito «stabile»: si scrive di quanto è cambiato (in percentuale; come differenza per bilancio azotato e proteine). Le soglie (±10%, ±2 g N/die, ±0,2 g/kg, scelte dell'app) decidono solo se la variazione pesa sul consiglio.
 
+## Valutazione all'ingresso
+
+Pagina «Valutazione all'ingresso», raggiungibile dal Cruscotto e dal Profilo. GLIM è una diagnosi: non cambia i target, che il protocollo stabilisce su NUTRIC e rischio di rialimentazione.
+
+- **Peso.** Peso all'ingresso (misurato, riferito o stimato), peso abituale e a quanti mesi fa si riferisce. La perdita si calcola e vale sia per la rialimentazione (protocollo §6.1: moderato ≥ 5% in 1 mese; severo ≥ 7,5% in 3 mesi o > 10% in 6 mesi; con un grado scelto anche a mano vale il più grave) sia per GLIM.
+- **GLIM, criteri fenotipici** (Cederholm 2019 e 2025): calo di peso > 5% entro 6 mesi o > 10% oltre (grave > 10% o > 20%); BMI < 20 sotto i 70 anni e < 22 da 70 (grave < 18,5 e < 20); massa muscolare ridotta dalla circonferenza del polpaccio < 33 cm nei maschi e < 32 nelle femmine, togliendo 3 cm con BMI 25–30 e 7 cm con BMI 30–40 (soglie in revisione).
+- **GLIM, criterio eziologico:** una malattia critica soddisfa il criterio dell'infiammazione (Cederholm 2025), quindi la diagnosi dipende dai criteri fenotipici. L'adattamento di GLIM alla terapia intensiva è ancora in lavorazione.
+- **Scelte dell'app:** criteri applicati a tutti i pazienti, senza uno screening a parte; con edema un polpaccio sopra soglia non esclude la perdita muscolare; con BMI ≥ 40 il polpaccio non si classifica; con il solo polpaccio la gravità resta non definibile (non ci sono dati per graduarla).
+- **Polpaccio e peso nel tempo:** si possono registrare in ogni giornata; la pagina mostra le differenze dall'ingresso.
+- **Ecografia:** misura di partenza e andamento (finestre ai giorni 3–5 e 10–14); per il QMLT non c'è una soglia validata e non entra nella diagnosi GLIM (Barazzoni 2022 per l'uso dell'ecografia in GLIM).
+
 ## Prossime misure
 
 Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ripeti» dopo un evento acuto successivo all'ultima misura e un avviso se la fase è cambiata dopo di essa. Ecografia del quadricipite: finestre giorni 3–5 e 10–14. Bilancio azotato: dopo ogni cambio di apporto proteico e almeno ogni settimana. PCR, urea e creatinina: la traiettoria conta più del singolo valore.
@@ -201,3 +212,6 @@ Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ri
 - De Waele E, van Zanten ARH. Routine use of indirect calorimetry in critically ill patients: pros and cons. Crit Care 2022;26:123. doi:10.1186/s13054-022-04000-5
 - Corso «La gestione nutrizionale nel paziente critico», 24 settembre 2026: approccio nutrizionale al danno cerebrale e fabbisogno energetico (materiale del corso).
 - Protocollo di reparto PRO.Nria.2, rev. 0 del 15.05.2026.
+- Cederholm T et al. GLIM criteria for the diagnosis of malnutrition: a consensus report from the global clinical nutrition community. Clin Nutr 2019;38:1-9. doi:10.1016/j.clnu.2018.08.002
+- Cederholm T et al. The GLIM consensus approach to diagnosis of malnutrition: a 5-year update. Clin Nutr 2025;49:11-20. doi:10.1016/j.clnu.2025.03.018
+- Barazzoni R et al. Guidance for assessment of the muscle mass phenotypic criterion for the GLIM diagnosis of malnutrition. Clin Nutr 2022;41:1425-1433. doi:10.1016/j.clnu.2022.02.001
