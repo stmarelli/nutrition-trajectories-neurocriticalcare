@@ -252,6 +252,9 @@
         for (const l of ['d', 's']) for (const i2 of [1, 2, 3]) { const dj = (i2 - 2) * 0.12; d[`e${l}_rf${i2}`] = +(12.5 * f + dj).toFixed(2); d[`e${l}_vi${i2}`] = +(9.0 * f + dj).toFixed(2); d[`e${l}_csa${i2}`] = +(3.4 * f * f + dj / 4).toFixed(2); }
         d.eco_edema = g === 4 ? '0' : '1'; d.eco_dist = 22;
       }
+      // pannello del protocollo di misura ai giorni 3, 7, 10 e 14 (valori inventati, solo per provare la pagina Esami)
+      const orm = { 3: [24, 18, 2.0, 1.0, 0.9, 11.5, 0.8], 7: [20, 14, 2.2, 1.0, 1.2, 8.0, 1.2], 10: [31, 20, 1.6, 0.8, 0.7, 14.0, 0.6], 14: [22, 12, 1.9, 0.9, 2.1, 9.0, 1.1] }[g];
+      if (orm) ['cortisolo', 'acth', 'ft3', 'ft4', 'tsh', 'neut', 'linf'].forEach((k, j) => { d[k] = orm[j]; });
       d._m = { t: Date.now(), o: '' };
       days[g] = d;
     });
@@ -262,8 +265,6 @@
   /* ---------- Pagine in arrivo: per ora riusano i contenuti già presenti, nello stesso ordine ---------- */
   const misure = p => { const h = tabMisure(p), i = h.indexOf('<!--eco-->'), j = h.indexOf('<h2>Procedure'), k = h.indexOf('<!--procEco-->');
     return { cal: h.slice(0, i), eco: h.slice(i + 10, j), procCal: h.slice(j, k), procEco: h.slice(k + '<!--procEco-->'.length) }; };
-  const cg = h => `<div class="cgrid">${h}</div>`;
-  NT.esami = p => tabTendenze(p) + cg(chartCards(p, ['Metabolismo azotato', 'Infiammazione e risposta', 'Elettroliti e rialimentazione', 'Glicemia e lipidi']));
   const foglioCal = () => `<div class="card">${qh('flask', 'Foglio operativo', 'Calorimetria con il Q-NRG+')}
     <p class="muted" style="margin:0 0 10px">Una pagina da tenere al letto, con i controlli nell'ordine di esecuzione: prima, preparazione dello strumento, collegamento, durante, dopo. Le voci contrassegnate con ◇ riguardano un eventuale studio osservazionale: <b>ignorale se il paziente non è arruolato</b>.</p>
     <div class="btns"><a class="btn primary" href="assets/fogli/calorimetria_qnrg.pdf" download="Calorimetria_Q-NRG_foglio_operativo.pdf">${ic('download', 18)} Scarica il PDF</a><a class="btn" href="assets/fogli/calorimetria_qnrg.html" target="_blank" rel="noopener">${ic('file', 18)} Apri la versione stampabile</a></div></div>`;

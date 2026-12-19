@@ -164,6 +164,16 @@ La pagina mostra il REE usato oggi (lo stesso calcolo di sempre, vedi «REE di r
 
 **Fonti**: ESPEN 2023; Achamrah N et al., Clin Nutr 2021;40:4-14 (doi 10.1016/j.clnu.2020.06.024); De Waele e van Zanten 2022; Duan 2021; DREAM-VCO2 2020; Oosterveld 2026; Schmidbauer 2026; Arabi 2026; corso di settembre 2026; protocollo di misura.
 
+## Pagina Esami
+
+Grafici raggruppati (quadro clinico, infiammazione, metabolismo azotato, elettroliti, glicemia e fegato, asse endocrino, vitamine) sullo stesso asse dei giorni, con le fasi sullo sfondo e una linea sugli eventi acuti. Toccando o trascinando su un grafico si sceglie la giornata e tutti mostrano il valore di quel giorno; se quel giorno il valore manca, l'ultimo precedente con il suo giorno. Compare solo ciò che ha almeno un dato. Sotto restano la tabella e i consigli di tendenza.
+
+**Asse endocrino**: cortisolo (µg/dl), ACTH (pg/ml), fT3 (pg/ml), fT4 (ng/dl), TSH (µUI/ml), neutrofili e linfociti (10³/µL, da cui NLR). Nel protocollo di misura ai giorni 3, 7, 10, 14 (IGF-1 ai giorni 3–5 e 10–14). **Nessuna soglia e nessun suggerimento di terapia**: nelle fonti lette non c'è un valore validato nel malato acuto; questi esami non guidano la prescrizione e non entrano nella proposta di fase.
+
+Che cosa ci si aspetta: fase acuta con T3 bassa senza aumento del TSH, IGF-1 basso, cortisolo alto; fase prolungata con GH, TSH e ACTH ridotti e cortisolo ancora alto con ACTH basso; un TSH sopra il normale può precedere la ripresa (Van den Berghe 2016; Langouche 2023). Nel neurocritico le disfunzioni ipofisarie acute sono frequenti (Vespa 2013).
+
+**Fonti che non coincidono** (mostrate, non risolte): Vespa 2013 usa il test di stimolo con ACTH per riconoscere l'insufficienza surrenalica relativa; Langouche 2023 ritiene errata quella diagnosi, fondata sull'incremento del cortisolo totale, nello shock settico.
+
 ## Prossime misure
 
 Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ripeti» dopo un evento acuto successivo all'ultima misura e un avviso se la fase è cambiata dopo di essa. Ecografia del quadricipite: finestre giorni 3–5 e 10–14. Bilancio azotato: dopo ogni cambio di apporto proteico e almeno ogni settimana. PCR, urea e creatinina: la traiettoria conta più del singolo valore.

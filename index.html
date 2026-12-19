@@ -56,6 +56,7 @@
 <script src="assets/approccio.js"></script>
 <script src="assets/monitoraggio.js"></script>
 <script src="assets/calorimetria.js"></script>
+<script src="assets/esami.js"></script>
 <script src="assets/regole.js"></script>
 <script>
 'use strict';
@@ -179,6 +180,13 @@ const GROUPS = [
     { k: 'vitd', l: '25-OH vitamina D', u: 'ng/ml', min: 0, max: 250, step: 0.1 },
     { k: 'folati', l: 'Folati', u: 'ng/ml', min: 0, max: 200, step: 0.1 },
     { k: 'b12', l: 'Vitamina B12', u: 'pg/ml', min: 0, max: 10000 },
+    { k: 'neut', l: 'Neutrofili', u: '10³/µL', min: 0, max: 100, step: 0.1, hint: 'Con i linfociti dà il rapporto NLR.' },
+    { k: 'linf', l: 'Linfociti', u: '10³/µL', min: 0, max: 50, step: 0.01 },
+    { k: 'cortisolo', l: 'Cortisolo del mattino', u: 'µg/dl', min: 0, max: 200, step: 0.1, hint: '1 µg/dl = 27,6 nmol/L.' },
+    { k: 'acth', l: 'ACTH', u: 'pg/ml', min: 0, max: 2000, step: 0.1, hint: '1 pg/ml = 0,22 pmol/L.' },
+    { k: 'ft3', l: 'fT3', u: 'pg/ml', min: 0, max: 30, step: 0.01, hint: '1 pg/ml = 1,54 pmol/L.' },
+    { k: 'ft4', l: 'fT4', u: 'ng/dl', min: 0, max: 12, step: 0.01, hint: '1 ng/dl = 12,9 pmol/L.' },
+    { k: 'tsh', l: 'TSH', u: 'µUI/ml', min: 0, max: 200, step: 0.01 },
   ]},
   { id: 'gli', title: 'Glicemia e insulina', open: false, fields: [
     { k: 'glic_media', l: 'Glicemia media del giorno', u: 'mg/dl', min: 30, max: 700 },
@@ -259,8 +267,10 @@ const REFS = {
   yeh18: 'Yeh DD et al. Serum levels of albumin and prealbumin do not correlate with nutrient delivery in surgical intensive care unit patients. Nutr Clin Pract 2018;33(3):419-425. doi:10.1002/ncp.10087',
   oosterveld26: 'Oosterveld T et al. Time course of energy expenditure in persistent critical illness: a prospective multicentre study. Crit Care 2026;30:273. doi:10.1186/s13054-026-06102-w',
   zijlstra: 'Zijlstra HW et al. Time course of plasma urea and urinary urea excretion in patients with a prolonged ICU stay. Sci Rep (estremi da completare).',
-  vdb16: 'Van den Berghe G. On the neuroendocrinopathy of critical illness: perspectives for feeding and novel treatments. Am J Respir Crit Care Med 2016 (estremi da verificare).',
-  manuale: 'Procedura di misura di calorimetria indiretta ed ecografia del quadricipite (protocollo di misura interno, v1.0).',
+  vdb16: 'Van den Berghe G. On the neuroendocrinopathy of critical illness: perspectives for feeding and novel treatments. Am J Respir Crit Care Med 2016;194(11):1337-1348. doi:10.1164/rccm.201607-1516CI',
+  vdb23: 'Langouche L, Téblick A, Gunst J, Van den Berghe G. The hypothalamus-pituitary-adrenocortical response to critical illness: a concept in need of revision. Endocr Rev 2023;44:1096-1106. doi:10.1210/endrev/bnad021',
+  vespa13: 'Vespa PM. Hormonal dysfunction in neurocritical patients. Curr Opin Crit Care 2013;19:107-112. doi:10.1097/MCC.0b013e32835e7420',
+  manuale: 'Procedura di misura di calorimetria indiretta, ecografia del quadricipite e prelievi (protocollo di misura interno).',
   bode26: 'Bode A, Russell L, Hawes C, Bury C. Muscle ultrasound for nutrition assessment: practical clinical protocols. Nutr Clin Pract 2026 (online). doi:10.1002/ncp.70198',
   duan21: 'Duan JY, Zheng WH, Zhou H, Xu Y, Huang HB. Energy delivery guided by indirect calorimetry in critically ill patients: a systematic review and meta-analysis. Crit Care 2021;25:88. doi:10.1186/s13054-021-03508-6',
   achamrah21: 'Achamrah N, Delsoglio M, De Waele E, Berger MM, Pichard C. Indirect calorimetry: the 6 main issues. Clin Nutr 2021;40:4-14. doi:10.1016/j.clnu.2020.06.024',
@@ -1005,17 +1015,23 @@ function lineChart(cfg) {
   const pts = cfg.series.flatMap(s => s.pts);
   let ys = pts.map(q => q[1]).concat((cfg.lines || []).map(l => l.y), cfg.band ? [cfg.band.lo, cfg.band.hi] : []);
   const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4), y0 = ticks[0], y1 = ticks[ticks.length - 1];
-  let x0 = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0]));
+  let x0 = cfg.x ? cfg.x[0] : Math.min(...pts.map(q => q[0])), x1 = cfg.x ? cfg.x[1] : Math.max(...pts.map(q => q[0]));   // cfg.x: asse comune a più grafici
   if (x0 === x1) { x0 -= 1; x1 += 1; }
   const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / ((y1 - y0) || 1) * (H - m.t - m.b);
   const dec = cfg.dec != null ? cfg.dec : 1;
   const tdec = Math.min(3, Math.max(...ticks.map(t => (String(t).split('.')[1] || '').length)));   // decimali necessari sull'asse
   let g = '';
+  for (const [giorno, cls] of cfg.bg || []) {          // fasce di fase sullo sfondo
+    const a = Math.max(m.l, X(giorno - 0.5)), b = Math.min(W - m.r, X(giorno + 0.5));
+    if (b > a) g += `<rect class="${cls}" x="${a}" y="${m.t}" width="${b - a}" height="${H - m.t - m.b}"/>`;
+  }
   if (cfg.band) g += `<rect class="band" x="${m.l}" y="${Y(cfg.band.hi)}" width="${W - m.l - m.r}" height="${Math.max(2, Y(cfg.band.lo) - Y(cfg.band.hi))}"/>`;
   g += ticks.map(t => `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l - 5}" y="${Y(t) + 3}" text-anchor="end">${fmt(t, tdec)}</text>`).join('');
   const nx = Math.min(8, Math.round(x1 - x0) + 1), stepX = Math.max(1, Math.ceil((x1 - x0) / (nx - 1 || 1)));
   for (let v = Math.ceil(x0); v <= x1; v += stepX) g += `<text x="${X(v)}" y="${H - 8}" text-anchor="middle">${v}</text>`;
   g += `<line class="ax" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/>`;
+  for (const giorno of cfg.marks || []) g += `<line class="evl" x1="${X(giorno)}" x2="${X(giorno)}" y1="${m.t}" y2="${H - m.b}"/>`;
+  if (cfg.cur != null) g += `<line class="cur" x1="${X(cfg.cur)}" x2="${X(cfg.cur)}" y1="${m.t}" y2="${H - m.b}"/>`;
   for (const l of cfg.lines || []) g += `<line class="rl" x1="${m.l}" x2="${W - m.r}" y1="${Y(l.y)}" y2="${Y(l.y)}"/><text x="${W - m.r}" y="${Y(l.y) - 3}" text-anchor="end">${esc(l.l)}</text>`;
   const s0 = cfg.series[0] && !cfg.series[0].dash ? cfg.series[0].pts.slice().sort((a, b) => a[0] - b[0]) : [];
   if (s0.length > 1) {                                   // area sfumata sotto la prima serie
@@ -1029,7 +1045,7 @@ function lineChart(cfg) {
     g += sorted.map(q => `<circle class="${s.cls}" cx="${X(q[0])}" cy="${Y(q[1])}" r="${s.dash ? 2.5 : 3.6}" data-tip="Giorno ${q[0]} · ${esc(s.n)}: ${fmt(q[1], dec)} ${esc(cfg.unit)}"/>`).join('');
   }
   const leg = cfg.series.map((s, i) => `<i class="i${s.cls.slice(1)}"></i>${esc(s.n)}`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.title)}">${g}</svg><div class="tip">Tocca un punto per il valore</div><div class="legend">${leg}</div>`;
+  return `<svg viewBox="0 0 ${W} ${H}" ${cfg.x ? `data-x0="${x0}" data-x1="${x1}" data-a="${m.l}" data-b="${W - m.r}" ` : ''}role="img" aria-label="${esc(cfg.title)}">${g}</svg><div class="tip">Tocca un punto per il valore</div><div class="legend">${leg}</div>`;
 }
 
 // Mini-grafico per i riquadri del cruscotto
@@ -1383,7 +1399,7 @@ const QSEC = [
              { title: 'Ho già un valore misurato (calorimetria o VCO₂ del ventilatore)', keys: ['ree_ic', 'vo2', 'vco2'] }] },
   { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['kcal_presc', 'prot_presc', 'sosp_h', 'sosp_m', 'gluc', 'citr'], extraTitle: 'Prescritto, sospensioni e altre calorie non nutrizionali (glucosio, citrato)' },
   { id: 'q_azo', title: 'Bilancio azotato', icon: 'layers', keys: ['uun', 'diuresi', 'uun_tot', 'urea_i', 'urea_f'], extra: ['tun', 'eff_urea', 'eff_vol', 'n_altro'], extraTitle: 'CRRT, azoto urinario totale, altre perdite' },
-  { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg', 'ca', 'ast', 'alt', 'vitd', 'folati', 'b12'], extraTitle: 'Altri esami (sodio, calcio, trigliceridi, fegato, albumina, IGF-1, vitamine)' },
+  { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg', 'ca', 'ast', 'alt', 'vitd', 'folati', 'b12', 'neut', 'linf', 'cortisolo', 'acth', 'ft3', 'ft4', 'tsh'], extraTitle: 'Altri esami (sodio, calcio, trigliceridi, fegato, albumina, IGF-1, vitamine, emocromo, ormoni)' },
   { id: 'q_gli', title: 'Glicemia e insulina', icon: 'zap', keys: ['ins_h', 'glic_max'], extra: ['glic_media', 'ins'], extraTitle: 'Altri dati glicemici' },
   { id: 'q_cute', title: 'Cute e lesioni da decubito', icon: 'layers', keys: ['braden', 'lpp', 'lpp_n', 'lpp_origine', 'lpp_sede'], open: false },
   { id: 'q_gi', title: 'Tolleranza gastrointestinale', icon: 'shield', keys: ['grv', 'vomito', 'diarrea'], extra: ['distens', 'stipsi', 'iap', 'procin'], extraTitle: 'Altri segni gastrointestinali', open: false },

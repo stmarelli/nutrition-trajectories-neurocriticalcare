@@ -30,6 +30,7 @@ Per provare tutto senza inserire dati: «Prova con un paziente simulato» nella 
 - `assets/pages.js`: home, struttura del paziente, Cruscotto e paziente simulato.
 - `assets/approccio.js`: pagina «Approccio nutrizionale» (rialimentazione, tiamina, elettroliti, vitamine e oligoelementi, glutammina, Abound) con le dosi del solo protocollo di reparto.
 - `assets/calorimetria.js`: pagina «Calorimetria» (REE di riferimento di oggi e quanto fidarsene, quando rimisurare, andamento delle misure con ciò che è cambiato, alternative senza calorimetro).
+- `assets/esami.js`: pagina «Esami» (traiettorie con cursore comune sullo sfondo delle fasi e degli eventi, asse endocrino, lettura delle tendenze).
 - `assets/monitoraggio.js`: pagina «Cosa dosare e quando» (esami e misure in scadenza secondo il protocollo di reparto e le condizioni del paziente, con le differenze rispetto alla letteratura).
 - `assets/lesioni.js`: cute e lesioni da decubito (Braden, stadiazione NPIAP 2016 con schema illustrato, nutrizione e lesioni).
 - `assets/muscolo.js` e `assets/eco.html`: pagina Muscolo (esposizione per fase e giorni di ricovero, variazioni, importazione) e strumento di misura su DICOM.

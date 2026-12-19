@@ -509,7 +509,7 @@ async function run() {
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(txt(W, '.tiles').includes('Stoppe 2024') && !txt(W, '.tiles').includes('Paulus'), 'urea/creatinina nel cruscotto: riferimento 20–35 e soglia di allerta 35 (Stoppe 2024)');
     W.location.hash = '#/regole'; await sleep(200);
-    log(all(W, '.rsez').length === 14 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 14 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
+    log(all(W, '.rsez').length === 15 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 15 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
     W.location.hash = '#/'; await sleep(200);
     log(!!W.document.querySelector('a[href="#/regole"]'), 'home: link alla scheda delle regole');
     // AKI senza CRRT: tetto di 0,8 g/kg; focus gastrointestinale
@@ -658,6 +658,36 @@ async function run() {
     W.location.hash = '#/regole'; await sleep(200);
     log(txt(W, '#r-calorimetria').includes('Achamrah 2021') && txt(W, '#r-calorimetria').includes('Protocollo di misura') && txt(W, '#r-calorimetria').includes('non coincidono'), 'regole: sezione sulla calorimetria con etichette e differenze');
     log(!VIETATE.test(await (await fetch('../assets/calorimetria.js')).text()), 'calorimetria: nessun nome di studio nel codice');
+
+    // pagina «Esami»
+    W.location.hash = '#/p/demo-sah/esami'; await sleep(300);
+    const esG = () => txt(W, '#curbar'), esC = id => W.document.querySelector(`.sync[data-id=${id}]`), esR = id => esC(id).querySelector('.ro').textContent;
+    log(['Quadro clinico', 'Infiammazione e risposta', 'Metabolismo azotato', 'Asse endocrino', 'Lettura delle tendenze', 'Consigli sull\'andamento'].every(x => txt(W, '#view').includes(x)) && all(W, '.sync').length >= 15 && all(W, '.sync svg .cur').length === all(W, '.sync').length && esG().includes('Giorno 14') && !/NaN|undefined/.test(txt(W, '#view')), `esami: ${all(W, '.sync').length} grafici con cursore sull'ultimo giorno, gruppi e lettura delle tendenze`);
+    log(!!esC('pcr').querySelector('svg rect.pb0') && !!esC('pcr').querySelector('svg rect.pb2') && !!esC('pcr').querySelector('svg line.evl'), 'esami: fasce di fase e linea dell\'evento acuto sui grafici');
+    v1_NT.esamiGiorno(3); const esN = esR('nlr');
+    v1_NT.esamiGiorno(7); const es7 = esR('cortisolo'), es7g = esG();
+    v1_NT.esamiGiorno(8); const es8 = esR('cortisolo');
+    log(esN.includes('14,4') && es7g.includes('Giorno 7') && es7.startsWith('20') && !es7.includes('(g.') && es8.startsWith('20') && es8.includes('(g.7)'), 'esami: il cursore aggiorna tutti i grafici (NLR calcolato; se il giorno manca, ultimo valore con il suo giorno)');
+    log(esR('glic').startsWith('Massima ') && esC('glic').classList.contains('multi') && !esC('pcr').classList.contains('multi'), 'esami: nei grafici con più voci il valore porta il suo nome (glicemia media o massima)');
+    const esSvg = esC('pcr').querySelector('svg'), esBox = esSvg.getBoundingClientRect(), esTocca = x => esSvg.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, clientX: esBox.left + esBox.width * x / 340, clientY: esBox.top + 20 }));
+    esTocca(40); const esA = esG(); esTocca(328); const esB = esG(); v1_NT.esamiGiorno(99);
+    log(esA.includes('Giorno 1') && !esA.includes('Giorno 14') && esB.includes('Giorno 14') && esG().includes('Giorno 14'), 'esami: il tocco su un grafico sceglie il giorno, entro i limiti del ricovero');
+    W.scrollTo(0, 2500); await sleep(200);
+    const esBar = W.document.querySelector('#curbar').getBoundingClientRect(), esTop = W.document.querySelector('.top').getBoundingClientRect();
+    log(W.scrollY > 500 && esBar.top >= esTop.bottom - 3 && esBar.top <= esTop.bottom + 14, `esami: la riga del giorno resta sotto l'intestazione scorrendo (${Math.round(esBar.top)} px, intestazione ${Math.round(esTop.bottom)} px)`); W.scrollTo(0, 0);
+    const esT = (id, days) => new DOMParser().parseFromString(v1_NT.esami(gg(id, days)), 'text/html').body.textContent.replace(/\s+/g, ' ');
+    const es0 = esT('es0', {}), es1 = esT('es1', { 1: { pcr: 100 } });
+    log(es0.includes('Nessuna giornata') && es1.includes('Pannello non ancora inserito') && es1.includes('Servono almeno due giornate') && !/NaN|undefined|Infinity/.test(es0 + es1), 'esami: senza giornate e con una sola giornata');
+    const esD = new DOMParser().parseFromString(v1_NT.dosare(gg('es2', { 3: { kcal: 1000 } })), 'text/html').body.textContent;
+    log(esD.includes('Ormoni ed emocromo con formula') && esD.includes('non guida la prescrizione'), 'dosare: ormoni ed emocromo nelle finestre del protocollo di misura');
+    const esK = ['neut', 'linf', 'cortisolo', 'acth', 'ft3', 'ft4', 'tsh'];
+    W.location.hash = '#/p/demo-sah/d/6'; await sleep(200);
+    const esF = esK.every(k => W.document.querySelector(`[name=${k}]`));
+    W.location.hash = '#/p/demo-sah/q/6'; await sleep(200);
+    log(esF && esK.every(k => W.document.querySelector(`[name=${k}]`)), 'esami: emocromo e ormoni si inseriscono nella giornata completa e in quella rapida');
+    W.location.hash = '#/regole'; await sleep(200);
+    log(v1_NT.ENDO.every(b => b[1].every(r => ['fonte', 'app', 'mis'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && txt(W, '#r-endocrino').includes('Langouche 2023') && txt(W, '#r-endocrino').includes('Vespa 2013') && txt(W, '#r-endocrino').includes('non coincidono'), 'regole: asse endocrino con etichette, fonti e differenze');
+    log(!VIETATE.test(await (await fetch('../assets/esami.js')).text()), 'esami: nessun nome di studio nel codice');
     // pagina Nutrizione fornita del paziente simulato
     const v2_st = v1_NT.nutrStat(DB().patients[0]);
     log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');

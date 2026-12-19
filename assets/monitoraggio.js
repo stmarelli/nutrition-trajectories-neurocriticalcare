@@ -33,7 +33,7 @@
     ]],
     ['Misure e traiettoria', [
       R('app', 'La proposta di fase usa solo marcatori di al massimo 2 giorni: per questo l\'app suggerisce PCR, urea e creatinina almeno ogni 2 giorni, anche quando il protocollo non li chiede.', []),
-      R('app', 'Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura (ricerca). L\'IGF-1 non guida la prescrizione.', []),
+      R('app', 'Calorimetria, ecografia, IGF-1, ormoni ed emocromo con formula seguono le finestre del protocollo di misura (ricerca). IGF-1 e ormoni non guidano la prescrizione.', []),
     ]],
   ];
 
@@ -106,11 +106,13 @@
     return out;
   };
 
-  // Calorimetria ed ecografia dalle «prossime misure», più l'IGF-1 nelle stesse finestre dell'ecografia
+  // Calorimetria ed ecografia dalle «prossime misure», più l'IGF-1 nelle finestre dell'ecografia e gli ormoni in quelle della calorimetria
   function strumentali(p, n) {
     const out = NT.prossime(p, n).filter(x => x.k === 'Calorimetria' || x.k === 'Ecografia muscolare').map(x => ({ nome: x.k, tone: x.tone, t: x.t }));
     const w = FIN_ECO.find(([, lo, hi]) => hi >= n && !dayNums(p).some(g => g >= lo && g <= hi && ha(p.days[g], 'igf1')));
     if (w) out.push({ nome: 'IGF-1', tone: w[1] - 1 <= n ? 'todo' : 'info', t: `${w[1] - 1 <= n ? 'da eseguire' : 'prossima finestra'}: giorni ${w[1]}–${w[2]} (protocollo di misura, non guida la prescrizione)` });
+    const h = FIN_CAL.find(([, lo, hi]) => hi >= n && !dayNums(p).some(g => g >= lo && g <= hi && ['cortisolo', 'acth', 'ft3', 'ft4', 'tsh'].some(k => ha(p.days[g], k))));
+    if (h) out.push({ nome: 'Ormoni ed emocromo con formula', tone: h[1] - 1 <= n ? 'todo' : 'info', t: `${h[1] - 1 <= n ? 'da eseguire' : 'prossima finestra'}: giorni ${h[1]}–${h[2]} (protocollo di misura, non guida la prescrizione)` });
     return out;
   }
 
@@ -146,7 +148,7 @@
         + (fare.length ? ck(crrtGg > 14 ? fare.concat(oligo) : fare) : '<p class="dx">Gli esami del protocollo risultano aggiornati.</p>' + (crrtGg > 14 ? ck([oligo]) : ''))
         + `<a class="btn full" href="#/p/${p.id}/q/${n}">${ic('clipboard', 18)} Inserisci i valori della giornata ${n}</a>`)
       + (app.length ? card('trend', 'Scelta dell\'app', 'Utile per proporre la fase', ck(app)) : '')
-      + card('activity', 'Misure strumentali', 'Calorimetria, ecografia, IGF-1', strumentali(p, n).length ? ck(strumentali(p, n)) : '<p class="dx">Nessuna misura in programma.</p>')
+      + card('activity', 'Misure strumentali', 'Calorimetria, ecografia, IGF-1, ormoni', strumentali(p, n).length ? ck(strumentali(p, n)) : '<p class="dx">Nessuna misura in programma.</p>')
       + card('check', 'A posto e più avanti', 'Prossime scadenze', (ok.length ? ck(ok) : '') + `<details class="ins info"><summary>Più avanti o solo in certi casi</summary>${ck(poi)}</details>`)
       + fonti();
   };
