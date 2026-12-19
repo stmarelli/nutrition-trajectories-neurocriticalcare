@@ -949,7 +949,7 @@ function trendAdvice(p) {
     else if (nbOk && uOk && pOk && !phDrop)
       q = { tone: 'ok', t: 'Quadro d\'insieme: risposta metabolica favorevole', x: quadri + ' Gli indicatori vanno nella direzione favorevole.' + (instabile ? ' Il paziente però è ancora in fase acuta.' : ''),
         adv: cons + ' Conferma l\'andamento ricontrollando gli indicatori in 48 h.',
-        why: 'Bilancio che migliora, ureagenesi stabile e infiammazione in calo indicano che l\'utilizzo dei nutrienti sta aumentando.' };
+        why: 'Un bilancio azotato che migliora o non è molto negativo, con urea/creatinina e PCR non in aumento, è compatibile con un utilizzo dei nutrienti che sta migliorando.' };
     else
       q = { tone: 'info', t: 'Quadro d\'insieme: segnali misti', x: quadri + ' Gli indicatori non concordano.', adv: cons + ' Individua l\'indicatore discordante e ricontrolla tutto in 48 h.',
         why: 'Quando gli indicatori non concordano, nessuno di essi è validato abbastanza da guidare da solo la dose.' };
