@@ -43,7 +43,7 @@
       R('fonte', 'Gunst 2018: due grandi RCT hanno mostrato un possibile danno; REDOXS ha trovato più mortalità con la glutammina nei pazienti con insufficienza multiorgano. In assenza di un RCT che dimostri un beneficio, gli autori non ne raccomandano l\'uso.', ['gunst18aa']),
       R('fonte', 'ESPEN 2023 legge REDOXS con più cautela: la randomizzazione aveva messo più insufficienze d\'organo nei bracci con glutammina, il che spiega in gran parte la mortalità maggiore; una meta-analisi sui soli pazienti stabili ha mostrato un vantaggio.', ['espen23']),
       R('fonte', 'Haines 2022 (rianalisi di REDOXS): il rapporto urea/creatinina vicino al giorno 7 media il rischio di morte associato alla glutammina (HR 1,20; IC 95% 1,04–1,38), senza un effetto diretto (HR 0,90; IC 95% 0,62–1,30): il carico azotato aggiuntivo sembra il meccanismo.', ['haines22']),
-      R('app', 'L\'app la segnala come non adatta oggi se c\'è AKI o CRRT, SOFA ≥ 9, UCR > 35, fase acuta o rientro. Sono scelte dell\'app costruite sui segnali qui sopra, non soglie di uno studio.', []),
+      R('app', 'La propone solo con politrauma: nei primi 5 giorni di nutrizione, dal 6 al 15 solo se le ferite sono complesse, poi finestra chiusa. La segnala come non adatta oggi se c\'è AKI o CRRT, SOFA ≥ 9, UCR > 35 o un rientro in fase acuta: scelte dell\'app costruite sui segnali qui sopra, non soglie di uno studio. La sola fase acuta non blocca, perché è il periodo in cui il protocollo la indica.', []),
     ] },
     abound: { icona: 'layers', eb: 'Supplemento proteico', titolo: 'Abound (HMB, arginina, glutammina)', righe: [
       R('prot', 'Se il target proteico non è raggiunto con la NE, mettere in terapia Abound (nota alla tabella 6.2). Il protocollo non indica né dose né momento: valgono la scheda tecnica del prodotto in uso e la decisione del medico.', ['protocollo']),
@@ -54,11 +54,6 @@
     ] },
   };
 
-  // Punti del protocollo che si contraddicono o non coincidono con la letteratura: segnalati, non risolti
-  NT.APPR_CHIARIRE = [
-    'Glutammina: il protocollo la prevede nel politrauma e ESPEN 2023 nel trauma critico per via enterale (grado 0); Gunst 2018 e la rianalisi di REDOXS invitano alla cautela, soprattutto con insufficienza d\'organo e carico azotato alto.',
-  ];
-
   const riga = r => `<li>${NT.REG.chip(r.tipo)}${esc(r.t)}${r.src.length ? `<span class="rsrc">${esc(NT.REG.srcTxt(r.src))}</span>` : ''}</li>`;
   const refs = keys => `<p class="src">${[...new Set(keys)].filter(k => REFS[k]).map(k => '• ' + esc(REFS[k])).join('<br>')}</p>`;
   const stt = (tone, sigla, t, why) => ({ tone, sigla, t, why: why || [] });
@@ -67,7 +62,7 @@
   function stati(p, n, d, c, dec, rf, T) {
     const ns = dayNums(p), crrtGg = ns.filter(g => g <= n && p.days[g].crrt === 'Sì').length;
     const ne = ['SNG', 'SND', 'PEG/PEJ', 'NE + NP'].includes(d.via), np = d.via === 'NP' || d.via === 'NE + NP';
-    const capAKI = d.aki === 'Sì, senza CRRT' && d.crrt !== 'Sì', fosfGrave = pos(d.p) && d.p < 2.0, acuta = dec.fase === 0 || dec.st.rientro;
+    const capAKI = d.aki === 'Sì, senza CRRT' && d.crrt !== 'Sì', fosfGrave = pos(d.p) && d.p < 2.0;
     const rischio = rf.level !== 'basso';
 
     // lo schema della tiamina dura i primi 7 giorni di nutrizione (scelta di reparto: si contano dal primo giorno di nutrizione)
@@ -103,11 +98,14 @@
     const dai = np || (reg === false && n <= 5), valuta = reg === false || d.crrt === 'Sì' || n > 14;
     const vitamine = stt(dai ? 'warn' : valuta ? '' : reg ? 'ok' : 'mute', dai ? 'Da integrare' : valuta ? 'Da valutare' : reg ? 'Non serve' : 'Dati mancanti', v[0], v.slice(1));
 
-    const contra = [(d.aki === 'Sì, senza CRRT' || d.aki === 'Sì, CRRT pianificata o in corso' || d.crrt === 'Sì') ? 'AKI o CRRT' : '', pos(d.sofa) && d.sofa >= NT.SOGLIE.sofaAlto ? `SOFA ${fmt(d.sofa)} (≥ ${NT.SOGLIE.sofaAlto})` : '', c.bunCr > 35 ? `UCR ${fmt(c.bunCr, 1)} (> 35)` : '', acuta ? (dec.st.rientro ? 'rientro in fase acuta' : 'fase acuta') : ''].filter(Boolean);
-    const trauma = ['TBI', 'Trauma midollare'].includes(p.dx), gl = pos(c.cw) ? `0,2–0,3 g/kg/die ≈ ${fmt(0.2 * c.cw, 1)}–${fmt(0.3 * c.cw, 1)} g/die (peso di calcolo ${fmt(c.cw, 1)} kg)` : '0,2–0,3 g/kg/die';
-    const glutammina = contra.length ? stt('bad', 'Sconsigliata oggi', 'I tuoi dati indicano le condizioni in cui REDOXS ha mostrato più mortalità o carico azotato eccessivo.', contra)
-      : trauma ? stt('', 'Da valutare (trauma)', `Il protocollo e ESPEN 2023 la consentono nel trauma critico per via enterale: ${gl}, per 5 giorni (10–15 se ferite complesse). Il trauma cranico isolato è un\'estensione dello studio sul politrauma.`, ['Nessun segnale contrario tra AKI, SOFA, UCR e fase'])
-      : stt('mute', 'Non raccomandata', 'Senza trauma critico né ustioni gravi ESPEN 2023 non raccomanda la glutammina aggiuntiva (R28, grado B).');
+    const contra = [(d.aki === 'Sì, senza CRRT' || d.aki === 'Sì, CRRT pianificata o in corso' || d.crrt === 'Sì') ? 'AKI o CRRT' : '', pos(d.sofa) && d.sofa >= NT.SOGLIE.sofaAlto ? `SOFA ${fmt(d.sofa)} (≥ ${NT.SOGLIE.sofaAlto})` : '', c.bunCr > 35 ? `UCR ${fmt(c.bunCr, 1)} (> 35)` : '', dec.st.rientro ? 'rientro in fase acuta' : ''].filter(Boolean);
+    const gl = pos(c.cw) ? `0,2–0,3 g/kg/die ≈ ${fmt(0.2 * c.cw, 1)}–${fmt(0.3 * c.cw, 1)} g/die (peso di calcolo ${fmt(c.cw, 1)} kg)` : '0,2–0,3 g/kg/die';
+    // solo nel politrauma (scelta di reparto): primi 5 giorni di nutrizione, fino a 15 con ferite complesse
+    const glutammina = p.politrauma !== 'Sì' ? stt('mute', 'Non prevista dal protocollo', 'Il protocollo la prevede solo nel politrauma (voce del profilo del paziente). ESPEN 2023 parla di trauma critico in generale; fuori da trauma e ustioni non la raccomanda (R28, grado B).')
+      : gn.giorno > 15 ? stt('ok', 'Finestra conclusa', `Il protocollo arriva al massimo a 15 giorni: oggi è il ${quando}.`)
+      : contra.length ? stt('bad', 'Sconsigliata oggi', 'I tuoi dati indicano le condizioni in cui REDOXS ha mostrato più mortalità o carico azotato eccessivo.', contra)
+      : gn.giorno > 5 ? stt('mute', 'Solo se ferite complesse', `Oltre i primi 5 giorni il protocollo la prosegue fino a 10–15 giorni solo con ferite complesse: ${gl}.`, ['Oggi: ' + quando])
+      : stt('', 'Da valutare (politrauma)', `Il protocollo la prevede nel politrauma per i primi 5 giorni: ${gl}. ESPEN 2023 la consente per via enterale (grado 0).`, ['Oggi: ' + quando, 'Nessun segnale contrario tra AKI, SOFA, UCR e rientro']);
 
     const tp = dec.targetProt, tgt = tp.prot, sotto = tgt && c.protKg != null && c.protKg < tgt[0] - 0.05;
     const stopP = dec.proteine.motivi.filter(m => m.tipo === 'stop').map(m => m.t).slice(0, 3);
@@ -134,11 +132,10 @@
     return `<div class="card">${NT.qh('check', 'Approccio nutrizionale · giornata ' + n, 'Da dove partire oggi')}<div class="gate-top">${profilo}</div>${NT.decisioneHtml(dec)}</div>`
       + ['rialim', 'tiamina', 'elettroliti', 'vitamine', 'glutammina', 'abound'].map(scheda).join('')
       + `<a class="btn full" href="#/p/${p.id}/dosare">${ic('flask', 18)} Cosa dosare e quando</a>`
-      + `<div class="card"><details class="ins info"><summary>Punti del protocollo da chiarire</summary><ul class="rl">${NT.APPR_CHIARIRE.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`
-      + `<p class="hint">Suggerimenti per ragionare, con l'etichetta di ogni fonte. Le dosi sono solo quelle del protocollo di reparto: dove non ci sono, la scheda lo dice. La prescrizione resta del medico. <a href="#/regole">Tutte le regole e le fonti</a>.</p></div>`;
+      + `<div class="card"><p class="hint">Suggerimenti per ragionare, con l'etichetta di ogni fonte. Le dosi sono solo quelle del protocollo di reparto: dove non ci sono, la scheda lo dice. La prescrizione resta del medico. <a href="#/regole">Tutte le regole e le fonti</a>.</p></div>`;
   };
 
   // Sezione per la scheda delle regole (usata da assets/regole.js)
   NT.approccioSezione = () => ({ id: 'approccio', titolo: 'Approccio nutrizionale: micronutrienti e amminoacidi', intro: 'Che cosa propone la pagina «Approccio nutrizionale» oltre a energia e proteine, e con quali fonti. Le dosi sono solo quelle del protocollo di reparto.',
-    blocchi: Object.values(NT.APPR).map(v => [v.titolo, v.righe]), extra: 'Punti del protocollo da chiarire: ' + NT.APPR_CHIARIRE.join(' · ') });
+    blocchi: Object.values(NT.APPR).map(v => [v.titolo, v.righe]) });
 })();

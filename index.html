@@ -1356,7 +1356,7 @@ function tabMisure(p) {
 function tabProfilo(p) {
   const T = targets(p), r = refeeding(p), b = bmi(p.peso, p.height);
   return `<div class="card"><dl>
-      <dt>Sesso · età</dt><dd>${esc(p.sex)} · ${fmt(p.age)} anni</dd><dt>Diagnosi</dt><dd>${esc(p.dx)}</dd>
+      <dt>Sesso · età</dt><dd>${esc(p.sex)} · ${fmt(p.age)} anni</dd><dt>Diagnosi</dt><dd>${esc(p.dx)}${p.politrauma === 'Sì' ? ' · politrauma' : ''}</dd>
       <dt>Altezza</dt><dd>${fmt(p.height)} cm</dd><dt>Peso all'ingresso</dt><dd>${fmt(p.peso, 1)} kg</dd>
       <dt>BMI</dt><dd>${fmt(b, 1)} kg/m²</dd><dt>Peso ideale (IBW)</dt><dd>${fmt(ibw(p.sex, p.height), 1)} kg</dd>
       ${b >= 30 ? `<dt>Peso corretto (ABW)</dt><dd>${fmt(calcWeight(p, p.peso).kg, 1)} kg</dd>` : ''}
@@ -1393,6 +1393,8 @@ function viewPatientForm(p) {
       <label for="height">Altezza (cm)</label><input id="height" name="height" type="number" inputmode="numeric" min="120" max="230" step="1" required value="${x.height != null ? x.height : ''}">
       <label for="peso">Peso all'ingresso (kg)</label><input id="peso" name="peso" type="number" inputmode="decimal" min="20" max="300" step="any" required value="${x.peso != null ? x.peso : ''}">
       <label for="dx">Diagnosi principale</label><select id="dx" name="dx">${opts(DIAGNOSI, x.dx)}</select>
+      <label for="politrauma">Politrauma</label><select id="politrauma" name="politrauma">${opts(['No', 'Sì'], x.politrauma || 'No')}</select>
+      <div class="hint">Serve per la glutammina, che il protocollo prevede solo nel politrauma.</div>
       ${rischio}
       <div class="hint">I campi del rischio sono facoltativi, ma senza di essi l'app non può proporre i target personalizzati.</div>
       <button class="btn primary" style="margin-top:16px">Salva</button>
@@ -1402,7 +1404,7 @@ function viewPatientForm(p) {
 function submitPatient(form) {
   const f = new FormData(form), code = f.get('code').trim(), id = form.dataset.id;
   if (db.patients.some(p => p.id !== id && p.code.toLowerCase() === code.toLowerCase())) return alert('Esiste già un paziente con questo codice.');
-  const dati = { code, sex: f.get('sex'), age: +f.get('age'), height: +f.get('height'), peso: +String(f.get('peso')).replace(',', '.'), dx: f.get('dx') };
+  const dati = { code, sex: f.get('sex'), age: +f.get('age'), height: +f.get('height'), peso: +String(f.get('peso')).replace(',', '.'), dx: f.get('dx'), politrauma: f.get('politrauma') };
   for (const r of RISK_FIELDS.filter(r => r.k)) {
     const v = f.get(r.k);
     if (r.t === 'gr' || r.t === 'sel') dati[r.k] = v; else if (v !== '' && v != null) dati[r.k] = +v; else delete dati[r.k];

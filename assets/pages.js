@@ -186,7 +186,7 @@
 
     /* chi è il paziente */
     const nu = T ? T.nutric : null, rf = refeeding(p), ecoS = ser((x, y) => y.qmlt), ecoD = ecoS.length > 1 ? (ecoS[ecoS.length - 1][1] - ecoS[0][1]) / ecoS[0][1] * 100 : null;
-    const chi = `<dl><dt>Sesso · età</dt><dd>${esc(p.sex)} · ${fmt(p.age)} anni</dd><dt>Diagnosi</dt><dd>${esc(p.dx)}</dd>
+    const chi = `<dl><dt>Sesso · età</dt><dd>${esc(p.sex)} · ${fmt(p.age)} anni</dd><dt>Diagnosi</dt><dd>${esc(p.dx)}${p.politrauma === 'Sì' ? ' · politrauma' : ''}</dd>
       <dt>BMI · peso calc.</dt><dd>${fmt(bmi(p.peso, p.height), 1)} · ${fmt(c.cw, 1)} kg${c.abw ? ' (ABW)' : ''}</dd>
       <dt>NUTRIC</dt><dd>${nu ? nu.score + (nu.high ? ' · alto' : ' · basso') : 'da completare'}</dd><dt>Rialimentazione</dt><dd>${rf.level}</dd><dt>GLIM</dt><dd>${NT.glimTesto(NT.glim(p))}</dd>
       ${ecoS.length ? `<dt>Muscolo (QMLT)</dt><dd>${fmt(ecoS[ecoS.length - 1][1], 1)} mm${ecoD != null ? ' · ' + (ecoD > 0 ? '+' : '') + fmt(ecoD, 1) + '%' : ''}</dd>` : ''}</dl>

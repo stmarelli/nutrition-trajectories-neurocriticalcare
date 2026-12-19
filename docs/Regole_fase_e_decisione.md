@@ -129,7 +129,7 @@ La pagina «Approccio nutrizionale» parte dalla decisione su energia e proteine
 
 **Vitamina D.** Si dosa dal giorno 15, poi ogni settimana (6.8 e indicatore di qualità), come in reparto; il punto 6.7 parla del giorno 21 nei pazienti a rischio.
 
-**Punti del protocollo da chiarire**, segnalati nella pagina e non risolti: glutammina nel trauma contro le cautele della letteratura.
+**Glutammina.** Solo nel politrauma (voce «Politrauma» del profilo), come da protocollo 6.12: nei primi 5 giorni di nutrizione, dal 6 al 15 solo se le ferite sono complesse, poi finestra conclusa. Non adatta oggi con AKI o CRRT, SOFA ≥ 9, UCR > 35 o rientro in fase acuta; la sola fase acuta non blocca, perché è il periodo indicato. Gunst 2018 e la rianalisi di REDOXS restano le ragioni di queste cautele. ESPEN 2023 parla di trauma critico in generale: il trauma cranico isolato resta fuori per scelta di reparto.
 
 ## Cosa dosare e quando
 

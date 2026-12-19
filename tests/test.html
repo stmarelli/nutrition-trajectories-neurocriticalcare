@@ -578,10 +578,18 @@ async function run() {
     log(v9_a.includes('Indicata dal protocollo') && v9_a.includes('Tiamina 100–300 mg per via endovenosa per 3 giorni, poi 100 mg/die fino al giorno 7') && v9_a.includes('Fosforo basso') && v9_a.includes('Fosforo 1,5 mg/dl (< 2,0)') && !/NaN|undefined/.test(v9_a), 'approccio: fosforo < 2,0 → tiamina indicata (schema del protocollo) e segnale di rialimentazione');
     const v9_r = ap('ap2', { 1: { via: 'SNG', kcal: 400, prot: 20, fase: 'Acuta', p: 3 } }, { rf_peso: 'Severo' });
     log(v9_r.includes('Rischio severo') && v9_r.includes('Tetto di oggi 5 kcal/kg (≈ 400 kcal/die)'), 'approccio: rischio di rialimentazione severo → tetto di oggi in kcal sul peso di calcolo');
-    const v9_g = ap('ap3', { 1: { aki: 'Sì, senza CRRT', sofa: 10, via: 'SNG', kcal: 800, prot: 40, fase: 'Subacuta' } });
+    const v9_g = ap('ap3', { 1: { aki: 'Sì, senza CRRT', sofa: 10, via: 'SNG', kcal: 800, prot: 40, fase: 'Subacuta' } }, { politrauma: 'Sì' });
     log(v9_g.includes('Sconsigliata oggi') && v9_g.includes('AKI o CRRT') && v9_g.includes('SOFA 10 (≥ 9)'), 'approccio: glutammina sconsigliata con AKI e SOFA ≥ 9');
-    const v9_t = ap('ap4', { 1: { sofa: 3, nora: 0, via: 'SNG', kcal: 1800, prot: 100, fase: 'Subacuta' } });
-    log(v9_t.includes('Da valutare (trauma)') && v9_t.includes('16,0–24,0 g/die') && v9_t.includes('estensione dello studio sul politrauma'), 'approccio: trauma cranico stabile → glutammina da valutare, dose del protocollo sul peso e avvertenza');
+    const v9_t = ap('ap4', { 1: { sofa: 3, nora: 0, via: 'SNG', kcal: 1800, prot: 100, fase: 'Subacuta' } }, { politrauma: 'Sì' });
+    const v9_tbi = ap('ap4b', { 1: { sofa: 3, nora: 0, via: 'SNG', kcal: 1800, prot: 100, fase: 'Subacuta' } });
+    log(v9_t.includes('Da valutare (politrauma)') && v9_t.includes('16,0–24,0 g/die') && v9_tbi.includes('Non prevista dal protocollo') && !v9_tbi.includes('Da valutare (politrauma)'), 'approccio: glutammina da valutare solo nel politrauma; non nel trauma cranico isolato');
+    {
+      const gg15 = (n, ultimo) => ap('ap4c', Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, { sofa: 3, via: 'SNG', kcal: 1800, prot: 100, fase: 'Subacuta', ...(i === n - 1 ? ultimo : {}) }])), { politrauma: 'Sì' });
+      const FERITE = 'Oltre i primi 5 giorni il protocollo la prosegue', CHIUSA = 'arriva al massimo a 15 giorni';
+      const d5 = gg15(5), d6 = gg15(6), d15 = gg15(15), d16 = gg15(16);
+      log(d5.includes('Da valutare (politrauma)') && !d5.includes(FERITE) && d6.includes(FERITE) && d15.includes(FERITE) && d16.includes(CHIUSA) && !d16.includes(FERITE), 'glutammina: primi 5 giorni, poi solo con ferite complesse fino al 15, dal 16 finestra conclusa');
+      log(gg15(2, { fase: 'Acuta' }).includes('Da valutare (politrauma)') && gg15(2, { aki: 'Sì, senza CRRT' }).includes('Sconsigliata oggi'), 'glutammina: la sola fase acuta non blocca, AKI sì');
+    }
     const v9_e = ap('ap5', { 1: { via: 'NP', kcal: 1500, prot: 100, fase: 'Subacuta' } });
     log(v9_e.includes('Da integrare') && v9_e.includes('Cernevit 1 fiala/die e Addamel 1 fiala/die ogni giorno') && v9_e.includes('Solo con la NE'), 'approccio: NP → Cernevit e Addamel ogni giorno, Abound solo con la NE');
     const v9_ab = ap('ap6', { 1: { aki: 'Sì, senza CRRT', via: 'SNG', kcal: 1200, prot: 40, fase: 'Subacuta' } }), v9_ok = ap('ap7', { 1: { via: 'SNG', kcal: 1800, prot: 110, fase: 'Subacuta' } });
@@ -592,9 +600,9 @@ async function run() {
     log(v9_v.includes('Da valutare') && v9_v.includes('oltre il giorno 5') && !v9_v.includes('Da integrare') && v9_v.includes('Vitamina K: 1 fiala a settimana'), 'approccio: NE sotto obiettivo oltre il giorno 5 → «Da valutare» (il protocollo non dice come proseguire), vitamina K settimanale');
     log(!ap('ap9', {}).includes('Tiamina') && ap('ap9', {}).includes('Nessuna giornata registrata'), 'approccio: senza giornate invita a inserire la prima');
     const v9_ap = v1_NT.APPR, v9_REFS = W.eval('REFS');
-    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.APPR_CHIARIRE.length === 1, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, 1 punto del protocollo da chiarire');
+    log(Object.keys(v9_ap).length === 6 && Object.values(v9_ap).every(v => v.righe.length >= 3 && v.righe.every(r => ['fonte', 'adatt', 'app', 'prot', 'oe'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && !v1_NT.APPR_CHIARIRE, 'approccio: 6 voci, ogni regola con etichetta e fonti esistenti, nessun punto del protocollo in sospeso');
     W.location.hash = '#/p/demo-sah/approccio'; await sleep(300);
-    log(txt(W, '#view').includes('Consiglio di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && txt(W, '#view').includes('Punti del protocollo da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede, regole etichettate e punti da chiarire');
+    log(txt(W, '#view').includes('Consiglio di oggi') && txt(W, '#view').includes('Glutammina e alanil-glutammina') && txt(W, '#view').includes('Abound (HMB, arginina, glutammina)') && !txt(W, '#view').includes('da chiarire') && all(W, '.rl .rtag').length >= 25 && !/NaN|undefined/.test(txt(W, '#view')) && !VIETATE.test(txt(W, '#view')), 'approccio: pagina del simulato con decisione, 6 schede e regole etichettate');
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(!!W.document.querySelector('a[href$="/approccio"]'), 'approccio: link dal Cruscotto');
     const v9_h = await (await fetch('../assets/approccio.js')).text();
@@ -848,6 +856,15 @@ async function run() {
       const fos = pz(10); fos.days[10].p = 1.5;
       const vf = voce(fos), crrt = pz(9); crrt.days[9].crrt = 'Sì';
       log(vf.includes('Indicata dal protocollo') && vf.includes('lo schema si ripete') && voce(crrt).includes('In CRRT resta la vitamina B1 25–100 mg/die'), 'tiamina: torna indicata con fosforo < 2,0; in CRRT resta la B1');
+    }
+
+    // ---------- profilo: politrauma ----------
+    {
+      DB().patients = [{ id: 'pt', code: 'PT', sex: 'M', age: 40, height: 180, peso: 80, dx: 'TBI', days: {} }]; W.eval('save()');
+      W.location.hash = '#/p/pt/edit'; await sleep(150);
+      fill(W, 'politrauma', 'Sì'); const ok = submit(W); await sleep(200);
+      W.location.hash = '#/p/pt/profilo'; await sleep(200);
+      log(ok && DB().patients[0].politrauma === 'Sì' && txt(W, '#view').includes('TBI · politrauma'), 'profilo: «Politrauma» salvato e mostrato accanto alla diagnosi');
     }
 
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------
