@@ -4,11 +4,11 @@
 (function () {
   'use strict';
   const NT = window.NT;
-  const LAB = { vanzanten26: 'van Zanten 2026', stoppe26: 'Stoppe, Lee, Arabi 2026', arabi26: 'Arabi 2026', wischmeyer23: 'Wischmeyer 2023', stoppe24: 'Stoppe 2024', schmidbauer26: 'Schmidbauer 2026',
+  const LAB = { vanzanten26: 'van Zanten 2026', achamrah21: 'Achamrah 2021', duan21: 'Duan 2021', dream20: 'DREAM-VCO2 2020', oosterveld26: 'Oosterveld 2026', manuale: 'protocollo di misura', stoppe26: 'Stoppe, Lee, Arabi 2026', arabi26: 'Arabi 2026', wischmeyer23: 'Wischmeyer 2023', stoppe24: 'Stoppe 2024', schmidbauer26: 'Schmidbauer 2026',
     haines19: 'Haines 2019', gunst19: 'Gunst 2019', paulus25: 'Paulus 2025', haines24: 'Haines 2024 (RE-EFFORT)', overwater26: 'Overwater 2026', lauwers25: 'Lauwers 2025', doig15: 'Doig 2015',
     dewaele22: 'De Waele e van Zanten 2022', protocollo: 'protocollo di reparto', cancello: 'protocollo interno', berger19: 'Berger 2019', zhu22: 'Zhu 2022', puthucheary13: 'Puthucheary 2013', npiap16: 'NPIAP 2016', epuap19: 'Linea guida 2019 (EPUAP, NPIAP, PPPIA)', epuap19qrg: 'Linea guida 2019, Quick Reference Guide', deman25: 'de Man 2025', gunst18aa: 'Gunst 2018', haines22: 'Haines 2022 (REDOXS)', bear19: 'Bear 2019', abbott: 'scheda del produttore', statpearls: 'StatPearls', ahrq: 'AHRQ', corso26ree: 'corso 2026 (fabbisogno)', corso26neuro: 'corso 2026 (neurocritico)',
     espen23: 'ESPEN 2023', preiser21: 'Preiser 2021', reignier13: 'Reignier 2013 (NoMonitor)', montejo10: 'Montejo 2010 (REGANE)', whelan08: 'Whelan 2008', liu26: 'Liu 2026', lieberman26: 'Lieberman 2026', compher21: 'Compher 2021 (ASPEN)', openevidence: 'OpenEvidence' };
-  const TIPO = { fonte: ['ok', 'Dalla letteratura'], adatt: ['info', 'Adattamento'], app: ['warn', 'Scelta dell\'app'], prot: ['prot', 'Protocollo di reparto'], oe: ['oe', 'OpenEvidence, non verificato'] };
+  const TIPO = { fonte: ['ok', 'Dalla letteratura'], adatt: ['info', 'Adattamento'], app: ['warn', 'Scelta dell\'app'], prot: ['prot', 'Protocollo di reparto'], mis: ['prot', 'Protocollo di misura'], oe: ['oe', 'OpenEvidence, non verificato'] };
   const R = (tipo, t, src) => ({ tipo, t, src: src || [] });
 
   const FASI = [
@@ -111,7 +111,7 @@
   const refs = keys => `<details class="ins info"><summary>Riferimenti completi</summary><p class="src">${[...new Set(keys)].filter(k => REFS[k]).map(k => '• ' + esc(REFS[k])).join('<br>')}</p></details>`;
 
   NT.viewRegole = function () {
-    const sezioni = SEZ.concat([NT.giSezione(), NT.approccioSezione(), NT.monSezione()]).map(s => {
+    const sezioni = SEZ.concat([NT.giSezione(), NT.approccioSezione(), NT.monSezione(), NT.calSezione()]).map(s => {
       const keys = (s.regole || []).flatMap(r => r.src).concat(s.src || []).concat((s.blocchi || []).flatMap(b => b[1].flatMap(r => r.src)));
       let corpo = '';
       if (s.regole) corpo += `<ul class="rl">${blocchi(s.regole, regola)}</ul>`;
@@ -121,7 +121,7 @@
       if (s.extra) corpo += `<p class="hint">${esc(s.extra)}</p>`;
       return `<div class="card rsez" id="r-${s.id}"><h3>${esc(s.titolo)}</h3><p class="muted" style="margin:0 0 4px">${esc(s.intro)}</p>${corpo}${refs(keys)}</div>`;
     }).join('');
-    const indice = SEZ.concat([{ id: 'gi', titolo: 'Ristagno gastrico e diarrea' }, { id: 'approccio', titolo: 'Micronutrienti e amminoacidi' }, { id: 'dosare', titolo: 'Cosa dosare e quando' }]).map(s => `<button type="button" class="chipb" data-act="goto" data-to="r-${s.id}">${esc(s.titolo)}</button>`).join('');
+    const indice = SEZ.concat([{ id: 'gi', titolo: 'Ristagno gastrico e diarrea' }, { id: 'approccio', titolo: 'Micronutrienti e amminoacidi' }, { id: 'dosare', titolo: 'Cosa dosare e quando' }, { id: 'calorimetria', titolo: 'Calorimetria' }]).map(s => `<button type="button" class="chipb" data-act="goto" data-to="r-${s.id}">${esc(s.titolo)}</button>`).join('');
     return { title: 'Regole e letteratura', sub: 'fase, cancello e decisione', back: '#/', html: `<div class="rpage">
       <div class="card"><p style="margin:0 0 8px">Qui sono scritte in modo esplicito le regole con cui l'app propone la fase e decide su energia e proteine, con le fonti. Sono strumenti per ragionare sul singolo paziente, non un algoritmo validato: la fase e la dose restano una tua decisione.</p>
         <p class="muted" style="margin:0 0 10px">Ogni regola ha un'etichetta: ${chip('fonte')} c'è nella fonte; ${chip('adatt')} l'idea è della fonte, i numeri sono dell'app; ${chip('app')} nessuno studio la sostiene.</p><div class="chips-row">${indice}</div></div>${sezioni}</div>` };

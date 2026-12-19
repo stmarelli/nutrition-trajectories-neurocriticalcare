@@ -397,7 +397,7 @@ async function run() {
     W.location.hash = '#/p/mis1/misure'; await sleep(150);
     log(all(W, '.bnav a:not(.x)').length === 5 && txt(W, '.bnav a.on').includes('Calorimetria'), 'vecchio indirizzo «misure» → pagina Calorimetria, barra con la voce attiva');
     log(all(W, 'tbody tr').length === 4 && all(W, 'details.sec').length === 1 && !/NaN|undefined/.test(txt(W, '#view')), `pagina Calorimetria: calendario (${all(W, 'tbody tr').length} righe), 1 procedura, senza NaN`);
-    log(txt(W, '#view').includes('da eseguire nei giorni 6–8'), 'pagina Calorimetria: finestre mancanti indicate');
+    log(txt(W, '#view').includes('non registrata nei giorni 6–8') && txt(W, '#view').includes('da eseguire nei giorni 13–15'), 'pagina Calorimetria: finestre mancanti indicate (passate e ancora da fare)');
     W.location.hash = '#/p/mis1/muscolo'; await sleep(150);
     log(txt(W, '#title') === 'Ecografia muscolare' && all(W, '#mubox svg.tj').length === 1 && all(W, '.nu-d tbody tr').length === 2 && all(W, 'details.sec').length === 1 && all(W, '.tile').length === 6 && (txt(W, '#view').includes('−13,6%') || txt(W, '#view').includes('-13,6%')) && !/NaN|undefined/.test(txt(W, '#view')), `pagina Muscolo: grafico, 2 misure in tabella, 6 segnali, Δ QMLT visibile, strumento DICOM, senza NaN`);
     const dm = W.document.documentElement; log(dm.scrollWidth <= W.innerWidth, `larghezza scheda Misure: ${dm.scrollWidth}px <= ${W.innerWidth}px`);
@@ -509,7 +509,7 @@ async function run() {
     W.location.hash = '#/p/demo-sah'; await sleep(250);
     log(txt(W, '.tiles').includes('Stoppe 2024') && !txt(W, '.tiles').includes('Paulus'), 'urea/creatinina nel cruscotto: riferimento 20–35 e soglia di allerta 35 (Stoppe 2024)');
     W.location.hash = '#/regole'; await sleep(200);
-    log(all(W, '.rsez').length === 13 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 13 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
+    log(all(W, '.rsez').length === 14 && all(W, '.rtag.ok').length >= 10 && all(W, '.rtag.info').length >= 5 && all(W, '.rtag.warn').length >= 4 && txt(W, '#view').includes('Stoppe, Lee, Arabi 2026') && txt(W, '#view').includes('0,8 mmol/L') && txt(W, '#view').includes('fase sistemica') && !/NaN|undefined/.test(txt(W, '#view')), 'scheda «Regole e letteratura»: 14 sezioni con etichette (letteratura, adattamento, scelta dell\'app) e fonti');
     W.location.hash = '#/'; await sleep(200);
     log(!!W.document.querySelector('a[href="#/regole"]'), 'home: link alla scheda delle regole');
     // AKI senza CRRT: tetto di 0,8 g/kg; focus gastrointestinale
@@ -628,6 +628,36 @@ async function run() {
     log(['ca', 'ast', 'alt', 'vitd', 'folati', 'b12'].every(k => W.document.querySelector(`[name=${k}]`)), 'dosare: nuovi campi anche nella versione rapida');
     const v10_h = await (await fetch('../assets/monitoraggio.js')).text();
     log(!VIETATE.test(v10_h), 'dosare: nessun nome di studio nel codice');
+
+    // pagina «Calorimetria»
+    const cq = d => v1_NT.calQualita(d).tono;
+    log(cq({ cal_pre: 'Sì', cal_steady: 'Sì', cal_fio2: 40, cal_peep: 6 }) === 'ok' && cq({}) === 'mute' && cq({ cal_peep: 11 }) === 'warn' && cq({ cal_fio2: 80 }) === 'warn' && cq({ cal_fio2: 80, cal_peep: 14 }) === 'bad'
+      && cq({ cal_pre: 'No' }) === 'bad' && cq({ cal_steady: 'No' }) === 'bad' && cq({ cal_pic: 22 }) === 'bad' && cq({ vo2: 250, vco2: 150 }) === 'bad', 'calorimetria: qualità della misura (rispettata, cautela, da ripetere, non registrata)');
+    const caS = { fase: 'Subacuta', sofa: 6, temp: 37, cosc: 'Risvegliabile', crrt: 'No' }, caB = { 3: { ...caS, ree_ic: 1700 } };
+    const caM = (id, days) => v1_NT.calMotivi(gg(id, days), Math.max(...Object.keys(days).map(Number))).join(' | ');
+    log(caM('ca1', { ...caB, 4: { ...caS } }) === '' && caM('ca2', { 1: { ...caS } }) === '', 'calorimetria: nessun motivo di rimisura con quadro stabile o senza misure');
+    const caM3 = caM('ca3', { ...caB, 4: { ...caS, sofa: 8, temp: 38.2, cosc: 'Sveglio e collaborante', crrt: 'Sì', ev: 'sepsi' } });
+    log(['evento acuto al giorno 4', 'SOFA 6 → 8', 'temperatura 37,0 → 38,2', 'coscienza', 'CRRT avviata'].every(x => caM3.includes(x)) && caM('ca4', { ...caB, 9: { ...caS } }).includes('6 giorni fa'), 'calorimetria: evento, SOFA, temperatura, coscienza, CRRT e misura scaduta propongono di rimisurare');
+    const caT = (id, days) => new DOMParser().parseFromString(v1_NT.calorimetria(gg(id, days)), 'text/html').body.textContent.replace(/\s+/g, ' ');
+    const ca0 = caT('ca5', {}), ca1 = caT('ca6', { 1: { kcal: 1200 }, 2: { kcal: 1400 } });
+    log(ca0.includes('La prima misura al giorno 3') && ca1.includes('mai misurato') && ca1.includes('stima 25 kcal/kg') && !ca1.includes('Una per una') && !/NaN|undefined|Infinity/.test(ca0 + ca1), 'calorimetria: senza giornate e senza misure (stima predittiva dichiarata)');
+    const ca2 = caT('ca7', { 3: { ree_ic: 1700, cal_pre: 'No', kcal: 1200 } });
+    log(ca2.includes('misura da ripetere') && ca2.includes('condizioni pre-misura non rispettate') && ca2.includes('Resta il riferimento finché non la ripeti'), 'calorimetria: la misura non affidabile è segnalata come tale');
+    const caR = gg('ca9', { 3: { ree_ic: 1700, cal_pre: 'No', kcal: 1200 }, 4: { kcal: 1300 } }), caR3 = W.derived(caR, caR.days[3]), caR4 = W.derived(caR, caR.days[4]);
+    const caG = gg('ca10', { 3: { ree_ic: 1700, cal_pre: 'Sì', cal_steady: 'Sì' }, 4: { kcal: 1300 } }), caG4 = W.derived(caG, caG.days[4]);
+    log(caR3.refKcal === 1700 && caR3.refLabel === 'Calorimetria indiretta · da ripetere' && caR4.refKcal === 1700 && caR4.refLabel === 'REE misurato al giorno 3 · da ripetere' && caG4.refKcal === 1700 && !caG4.refDaRipetere, 'calorimetria: la misura non affidabile resta il riferimento, con il segnale «da ripetere»');
+    const caDaFare = q => v1_NT.prossime(q, 4).some(x => x.k === 'Calorimetria' && x.tone === 'todo' && x.t.startsWith('da ripetere: la misura del giorno 3'));
+    const caCru = q => new DOMParser().parseFromString(v1_NT.cruscotto(q), 'text/html').body.textContent;
+    log(caDaFare(caR) && !caDaFare(caG) && caCru(caR).includes('da ripetere') && !caCru(caG).includes('da ripetere'), 'calorimetria: «da ripetere» tra le misure da fare e nel Cruscotto, solo se la misura non è affidabile');
+    const ca3 = caT('ca8', { 3: { vo2: 250, vco2: 200, temp: 37 }, 7: { vo2: 300, vco2: 240, temp: 38 } });
+    log(ca3.includes('Una per una (2)') && ca3.includes('in aumento') && ca3.includes('Temperatura max') && ca3.includes('VO₂ e VCO₂') && !/NaN|undefined|Infinity/.test(ca3), 'calorimetria: confronto tra due misure con ciò che è cambiato, grafici degli scambi gassosi');
+    log(v1_NT.CAL.every(b => b[1].every(r => ['fonte', 'app', 'mis'].includes(r.tipo) && r.src.every(k => v9_REFS[k]))) && v1_NT.CAL_DIFF.length === 4, 'calorimetria: ogni regola ha etichetta e fonti presenti nei riferimenti');
+    W.location.hash = '#/p/demo-sah/calorimetria'; await sleep(300);
+    log(['REE di riferimento', 'Obiettivo di oggi', 'Traiettoria del dispendio', 'Una per una (3)', 'Scarica il PDF', 'Regole e fonti', 'Procedure (protocollo di misura)'].every(x => txt(W, '#view').includes(x)) && !!W.document.querySelector('#view .chart svg circle') && !!W.document.querySelector('#view a[href="#/p/demo-sah/d/14"]') && !/NaN|undefined/.test(txt(W, '#view')), 'calorimetria: riferimento di oggi, obiettivo, grafico, misure, foglio operativo, procedure e fonti');
+    log(txt(W, '#view').includes('non registrata nei giorni 9–11') && ca0.includes('La prima misura'), 'calorimetria: nel calendario la finestra ormai passata risulta «non registrata»');
+    W.location.hash = '#/regole'; await sleep(200);
+    log(txt(W, '#r-calorimetria').includes('Achamrah 2021') && txt(W, '#r-calorimetria').includes('Protocollo di misura') && txt(W, '#r-calorimetria').includes('non coincidono'), 'regole: sezione sulla calorimetria con etichette e differenze');
+    log(!VIETATE.test(await (await fetch('../assets/calorimetria.js')).text()), 'calorimetria: nessun nome di studio nel codice');
     // pagina Nutrizione fornita del paziente simulato
     const v2_st = v1_NT.nutrStat(DB().patients[0]);
     log(JSON.stringify([v1_NT.pctFase(2, false), v1_NT.pctFase(1, false), v1_NT.pctFase(0, false), v1_NT.pctFase(1, true), v1_NT.pctFase(2, true)]) === '[[100,100],[80,100],[70,70],[70,70],[70,70]]', 'obiettivo energetico di fase: recupero 100%, subacuta 80–100%, acuta 70%, il rientro torna al 70%');

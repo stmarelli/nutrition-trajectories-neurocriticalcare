@@ -382,7 +382,9 @@
     const righe = dayNums(p).map(g => [g, p.days[g], derived(p, p.days[g])]), out = [];
     const ic = righe.filter(([g, dg]) => isIC(dg)), eco = righe.filter(([g, dg, c]) => isEco(dg, c));
     const ultimaIC = ic.length ? ic[ic.length - 1][0] : null, tr = NT.traiettoria(p);
-    // calorimetria: finestre del protocollo, più i momenti in cui il REE può essere cambiato
+    // calorimetria: l'ultima misura se non è affidabile, poi le finestre del protocollo e i momenti in cui il REE può essere cambiato
+    const rip = NT.calDaRipetere(p, n);
+    if (rip) out.push({ k: 'Calorimetria', tone: 'todo', t: `da ripetere: la misura del giorno ${rip.g} non è affidabile (${rip.note.join('; ')})`, src: ['manuale'] });
     const finIC = FIN_CAL.find(([nome, lo, hi]) => hi >= n && !righe.some(([g, dg]) => g >= lo && g <= hi && isIC(dg)));
     if (finIC) out.push({ k: 'Calorimetria', tone: finIC[1] - 1 <= n ? 'todo' : 'info', t: finIC[1] - 1 <= n ? `da eseguire: finestra ${finIC[0]} (giorni ${finIC[1]}–${finIC[2]})` : `prossima finestra ${finIC[0]} (giorni ${finIC[1]}–${finIC[2]})`, src: ['manuale', 'corso26ree'] });
     const evDopo = ultimaIC != null ? righe.filter(([g, dg]) => g > ultimaIC && NT.eventiDi(dg).length).map(r => r[0]) : [];

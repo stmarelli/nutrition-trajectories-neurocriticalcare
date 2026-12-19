@@ -55,6 +55,7 @@
 <script src="assets/muscolo.js"></script>
 <script src="assets/approccio.js"></script>
 <script src="assets/monitoraggio.js"></script>
+<script src="assets/calorimetria.js"></script>
 <script src="assets/regole.js"></script>
 <script>
 'use strict';
@@ -262,6 +263,7 @@ const REFS = {
   manuale: 'Procedura di misura di calorimetria indiretta ed ecografia del quadricipite (protocollo di misura interno, v1.0).',
   bode26: 'Bode A, Russell L, Hawes C, Bury C. Muscle ultrasound for nutrition assessment: practical clinical protocols. Nutr Clin Pract 2026 (online). doi:10.1002/ncp.70198',
   duan21: 'Duan JY, Zheng WH, Zhou H, Xu Y, Huang HB. Energy delivery guided by indirect calorimetry in critically ill patients: a systematic review and meta-analysis. Crit Care 2021;25:88. doi:10.1186/s13054-021-03508-6',
+  achamrah21: 'Achamrah N, Delsoglio M, De Waele E, Berger MM, Pichard C. Indirect calorimetry: the 6 main issues. Clin Nutr 2021;40:4-14. doi:10.1016/j.clnu.2020.06.024',
   dewaele22: 'De Waele E, van Zanten ARH. Routine use of indirect calorimetry in critically ill patients: pros and cons. Crit Care 2022;26:123. doi:10.1186/s13054-022-04000-5',
   dream20: 'Koekkoek WAC, Xiaochen G, van Dijk D, van Zanten ARH. Resting energy expenditure by indirect calorimetry versus the ventilator-VCO2 derived method in critically ill patients: the DREAM-VCO2 prospective comparative study. Clin Nutr ESPEN 2020;39:137-143.',
   schmidbauer26: 'Schmidbauer ML, Gehri L, Ratkovic L et al. Predicting energy expenditure and metabolic tolerance for medical nutrition therapy in neurocritical care: a prospective cohort study. Neurocrit Care 2026. doi:10.1007/s12028-026-02728-4',
@@ -488,6 +490,9 @@ function derived(p, d) {
     const rr = NT.reeRiportato(p, d);
     if (rr) { c.refKcal = rr.kcal; c.refMeasured = true; c.refRip = rr; c.refLabel = `REE misurato al giorno ${rr.g}${rr.evento ? ' (da rimisurare dopo l\'evento)' : ''}`; }
   }
+  // Una misura non affidabile resta il riferimento, ma porta il segnale «da ripetere»
+  const mis = c.refOggi && NT.isIC(d) ? d : c.refRip ? p.days[c.refRip.g] : null;
+  if (mis && NT.calQualita(mis).tono === 'bad') { c.refDaRipetere = true; c.refLabel += ' · da ripetere'; }
 
   // Energia e proteine erogate (il propofol conta come energia non nutrizionale)
   c.kcalProp = pos(d.propofol) ? d.propofol * S('kcal_propofol') : 0;
@@ -1249,7 +1254,7 @@ function tabMisure(p) {
   const calR = FIN_CAL.map(([nome, lo, hi]) => {
     const t = trova(lo, hi, calOk);
     return t ? `<tr data-act="go" data-to="#/p/${p.id}/d/${t[0]}"><td>${nome}</td><td>${t[0]}</td><td>${fmt(t[2].refKcal)}</td><td>${fmt(t[2].rqMis, 2)}</td><td>${fmt(t[2].pctRee)}%</td></tr>`
-      : `<tr data-act="go" data-to="#/p/${p.id}/d/${lo}"><td>${nome}</td><td colspan="4" class="muted" style="text-align:left;white-space:normal">da eseguire nei giorni ${lo}–${hi}: tocca per registrare</td></tr>`;
+      : `<tr data-act="go" data-to="#/p/${p.id}/d/${lo}"><td>${nome}</td><td colspan="4" class="muted" style="text-align:left;white-space:normal">${days.length && days[days.length - 1][0] > hi ? 'non registrata' : 'da eseguire'} nei giorni ${lo}–${hi}: tocca per registrare</td></tr>`;
   }).join('');
   const base = days.find(([n, d, c]) => ecoOk(d, c));
   const ecoR = FIN_ECO.map(([nome, lo, hi]) => {

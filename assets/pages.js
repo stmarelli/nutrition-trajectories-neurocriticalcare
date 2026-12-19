@@ -171,10 +171,11 @@
     const tol = dec.tol, nbL = ul((x, y) => y.nb), ucrL = ul((x, y) => y.bunCr), pcrLast = ul(x => x.pcr);
     const protTone = c.protKg == null || !T ? 'info' : c.protKg >= T.prot[0] - 0.05 && c.protKg <= T.prot[1] + 0.05 ? 'ok' : 'warn';
     const reeL = ul((x, y) => y.refOggi ? y.refKcal : null), pred = 25 * c.cw;
+    const rip = NT.calDaRipetere(p, n), reeRip = !!(reeL && rip && rip.g === reeL[0]);   // l'ultima misura non è affidabile
     const tiles = [
       tileF('Energia / REE', c.pctRee != null ? fmt(c.pctRee) + '%' : '–', `${fmt(c.kcalTot)} kcal · ${c.refLabel}`, c.pctRee == null ? 'info' : f === 0 ? (c.pctRee <= 75 ? 'ok' : 'warn') : c.pctRee >= 70 && c.pctRee <= 105 ? 'ok' : 'warn', ser((x, y) => y.pctRee), c.pctRee, n, oggi),
       tileF('Proteine', c.protKg != null ? fmt(c.protKg, 2) + arrowOf(ser((x, y) => y.protKg)) : '–', `g/kg · ${fmt(d.prot)} g/die`, protTone, ser((x, y) => y.protKg), c.protKg != null && T ? c.protKg / T.prot[0] * 100 : null, n, oggi),
-      tileF('REE misurato', reeL ? fmt(reeL[1]) : '–', reeL ? `kcal/die · ${fmt(reeL[1] / c.cw, 1)} kcal/kg${c.rqMis != null ? ' · RQ ' + fmt(c.rqMis, 2) : ''}` : 'mai misurato: stima 25 kcal/kg', reeL ? 'ok' : 'info', ser((x, y) => y.refMeasured ? y.refKcal : null), null, reeL ? reeL[0] : null, oggi),
+      tileF('REE misurato', reeL ? fmt(reeL[1]) : '–', reeL ? `kcal/die · ${fmt(reeL[1] / c.cw, 1)} kcal/kg${c.rqMis != null ? ' · RQ ' + fmt(c.rqMis, 2) : ''}${reeRip ? ' · <b>da ripetere</b>' : ''}` : 'mai misurato: stima 25 kcal/kg', reeRip ? 'warn' : reeL ? 'ok' : 'info', ser((x, y) => y.refMeasured ? y.refKcal : null), null, reeL ? reeL[0] : null, oggi),
       tileF('Tolleranza metabolica', esc(tol.nome), tol.ih != null || tol.pm != null ? `${tol.ih != null ? fmt(tol.ih, 1) + ' UI/h' : 'insulina n.d.'}${tol.pm != null ? ' · P ' + fmt(tol.pm, 2) + ' mmol/L' : ''}` : 'inserisci insulina (UI/h) e fosforo', tol.tone, ser((x, y) => x.ins_h), null, n, oggi),
       tileF('Bilancio azotato', nbL ? fmt(nbL[1], 1) + arrowOf(ser((x, y) => y.nb)) : '–', nbL ? `g N/die · catabolismo ${nbCat(nbL[1])}` : 'dati insufficienti', !nbL ? 'info' : { normale: 'ok', lieve: 'warn', moderato: 'bad', severo: 'bad' }[nbCat(nbL[1])], ser((x, y) => y.nb), null, nbL ? nbL[0] : null, oggi),
       tileF('Urea / creatinina', ucrL ? fmt(ucrL[1], 1) + arrowOf(ser((x, y) => y.bunCr)) : '–', 'BUN/Cr · atteso 20–35, > 35 catabolismo (Stoppe 2024)', !ucrL ? 'info' : ucrL[1] > 35 ? 'warn' : 'ok', ser((x, y) => y.bunCr), null, ucrL ? ucrL[0] : null, oggi),
@@ -266,7 +267,7 @@
   const foglioCal = () => `<div class="card">${qh('flask', 'Foglio operativo', 'Calorimetria con il Q-NRG+')}
     <p class="muted" style="margin:0 0 10px">Una pagina da tenere al letto, con i controlli nell'ordine di esecuzione: prima, preparazione dello strumento, collegamento, durante, dopo. Le voci contrassegnate con ◇ riguardano un eventuale studio osservazionale: <b>ignorale se il paziente non è arruolato</b>.</p>
     <div class="btns"><a class="btn primary" href="assets/fogli/calorimetria_qnrg.pdf" download="Calorimetria_Q-NRG_foglio_operativo.pdf">${ic('download', 18)} Scarica il PDF</a><a class="btn" href="assets/fogli/calorimetria_qnrg.html" target="_blank" rel="noopener">${ic('file', 18)} Apri la versione stampabile</a></div></div>`;
-  NT.calorimetria = p => { const m = misure(p); return foglioCal() + m.cal + cg(chartCards(p, ['Spesa energetica'])) + m.procCal; };
+  NT.foglioCal = foglioCal;
   NT.misure = misure;
 
   // Azioni dei pulsanti del cruscotto (registrate dall'app dopo la definizione di ACTIONS)

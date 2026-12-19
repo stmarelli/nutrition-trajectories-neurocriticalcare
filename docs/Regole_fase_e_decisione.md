@@ -145,6 +145,25 @@ Fonti: protocollo di reparto (6.3, 6.6–6.10, 6.12) per le scadenze; Berger 201
 
 Scelte dell'app, da confermare: soglia di 2,5 mg/dl per tenere il fosfato quotidiano; trigliceridi e AST/ALT ogni 3 giorni nelle condizioni indicate; urea e creatinina quotidiane con AKI o CRRT; in un riquadro a parte, PCR e urea/creatinina suggerite se più vecchie di 2 giorni perché servono alla proposta di fase. Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura.
 
+## Calorimetria
+
+La pagina mostra il REE usato oggi (lo stesso calcolo di sempre, vedi «REE di riferimento portato avanti»), l'obiettivo di fase in kcal, l'andamento delle misure e, tra una misura e la successiva, ciò che è cambiato (temperatura, noradrenalina, SOFA, coscienza, CRRT, energia erogata, peso, eventi). Gli avvisi qui sotto **non cambiano il REE usato né la decisione**. Una misura in rosso resta il riferimento e viene segnalata «da ripetere» accanto al valore, nel riquadro del Cruscotto e tra le misure da fare (scelta confermata il 19 dicembre 2026). Vale la solita validità: oltre i giorni impostati nei Parametri l'app torna alla stima.
+
+**Quando l'app propone di rimisurare** (scelte dell'app): evento acuto dopo l'ultima misura, fase cambiata, SOFA cambiato di almeno 2 punti, temperatura di almeno 1 °C, stato di coscienza diverso, CRRT avviata o sospesa, misura più vecchia della validità impostata nei Parametri.
+
+**Qualità di una misura**
+
+| Colore | Quando |
+|---|---|
+| Rosso, da ripetere | condizioni pre-misura non rispettate, FiO₂ > 70% con PEEP > 12, RQ fuori da 0,7–1,1, PIC di 20 mmHg o più, steady state non raggiunto |
+| Giallo, cautela | FiO₂ > 70% oppure PEEP > 10 (limiti di Achamrah 2021) |
+| Verde | condizioni pre-misura e steady state registrati come rispettati |
+| Grigio | condizioni non registrate |
+
+**Indicazioni che non coincidono** (mostrate, non risolte): PEEP 12 (protocollo di misura) o 10 (Achamrah 2021); stabilità prima della misura 30 minuti o un'ora; RQ 0,7–1,1 o 0,67–1; finestre fisse ai giorni 3, 7, 10, 14 oppure giorno 3, poi 5–6 e a ogni cambiamento.
+
+**Fonti**: ESPEN 2023; Achamrah N et al., Clin Nutr 2021;40:4-14 (doi 10.1016/j.clnu.2020.06.024); De Waele e van Zanten 2022; Duan 2021; DREAM-VCO2 2020; Oosterveld 2026; Schmidbauer 2026; Arabi 2026; corso di settembre 2026; protocollo di misura.
+
 ## Prossime misure
 
 Calorimetria: finestre del protocollo di misura (giorni 3, 7, 10, 14), più «ripeti» dopo un evento acuto successivo all'ultima misura e un avviso se la fase è cambiata dopo di essa. Ecografia del quadricipite: finestre giorni 3–5 e 10–14. Bilancio azotato: dopo ogni cambio di apporto proteico e almeno ogni settimana. PCR, urea e creatinina: la traiettoria conta più del singolo valore.
