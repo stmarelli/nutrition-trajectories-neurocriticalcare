@@ -296,9 +296,12 @@
     if (gr && gr.esito === 'non tollerato') both('stop', `L'ultimo aumento (giorno ${gr.giorno}) non è stato tollerato`);
     else if (gr && gr.esito === 'tollerato') both('vai', `L'ultimo aumento (giorno ${gr.giorno}) è stato tollerato`);
     // --- urea / UCR / bilancio azotato (riguardano le proteine) ---
-    if (tU) mP.push(tU.dir > 0 ? { tipo: 'stop', t: `UCR in aumento, ${variazione(tU)} (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})${tProt && tProt.dir > 0 ? ' dopo un aumento delle proteine' : ''}` }
+    // UCR in aumento dopo un aumento proteico: fino al giorno 10 sale anche per la fase acuta (Paulus 2025) e si mantiene, dopo si torna indietro. Il limite al giorno 10 è una scelta operativa dell'app.
+    const ucrDopoProt = !!(tU && tU.dir > 0 && tProt && tProt.dir > 0), ucrTardi = ucrDopoProt && n > 10;
+    const ureaDoppia = !!(tUrea && tUrea.b[1] / tUrea.a[1] >= 2);
+    if (tU) mP.push(tU.dir > 0 ? { tipo: 'stop', t: `UCR in aumento, ${variazione(tU)} (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})${ucrDopoProt ? ' dopo un aumento delle proteine' : ''}` }
       : { tipo: 'vai', t: `UCR ${tU.dir < 0 ? 'in calo, ' : ''}${variazione(tU)} (${fmt(tU.a[1], 1)} → ${fmt(tU.b[1], 1)})` });
-    if (tUrea && tUrea.b[1] / tUrea.a[1] >= 2) mP.push({ tipo: 'stop', t: 'Urea più che raddoppiata' });
+    if (ureaDoppia) mP.push({ tipo: 'stop', t: 'Urea più che raddoppiata' });
     let riduciP = false;
     if (c.nb != null) {
       if (c.nb > 3) { riduciP = true; mP.push({ tipo: 'stop', t: `Bilancio azotato ${fmt(c.nb, 1)} g N/die (> +3): riduci le proteine (protocollo)` }); }
@@ -328,15 +331,14 @@
     const tgt = T ? T.prot : null, aTarget = tgt && c.protKg != null && c.protKg >= tgt[1] - 0.05;
     const lit = fase >= 0 ? [[0.4, 0.8], [0.8, 1.0], [1.0, 1.2]][fase] : null, lit2 = fase >= 0 ? [[0.2, 0.6], [0.8, 1.0], [1.0, 1.2]][fase] : null;
     const rif = `${tgt ? `target del profilo ${tgt[0] === tgt[1] ? fmt(tgt[0], 1) : fmt(tgt[0], 1) + '–' + fmt(tgt[1], 1)} g/kg (protocollo)` : 'profilo di rischio non completato'}${lit ? `; letteratura per la fase ≈ ${fmt(lit[0], 1)}–${fmt(lit[1], 1)} g/kg (van Zanten 2026) e ${fmt(lit2[0], 1)}–${fmt(lit2[1], 1)} g/kg (Stoppe, Lee, Arabi 2026), illustrativi e non validati` : ''}`;
-    const uProb = mP.some(m => m.tipo === 'stop' && (m.t.startsWith('UCR in aumento dopo') || m.t.startsWith('Urea più che')));
     const capAKI = d.aki === 'Sì, senza CRRT' && d.crrt !== 'Sì';
     if (capAKI) mP.push({ tipo: 'stop', t: 'AKI senza CRRT: proteine non oltre 0,8 g/kg/die (Stoppe, Lee, Arabi 2026)' });
     let pr;
     if (riduciP) pr = { az: 'riduci', tone: 'warn', titolo: 'Riduci l\'apporto proteico', testo: 'Il protocollo indica di ridurre se il bilancio azotato supera +3 g N/die.' };
     else if (capAKI && c.protKg != null && c.protKg > 0.85) pr = { az: 'riduci', tone: 'warn', titolo: 'AKI senza CRRT: tetto di 0,8 g/kg', testo: `Con danno renale acuto senza CRRT pianificata le proteine non dovrebbero superare 0,8 g/kg/die (ora ${fmt(c.protKg, 2)}): nei trial sulle proteine il segnale di possibile danno con dosi più alte è nei pazienti con AKI. Se la CRRT è pianificata il limite non si applica. Riferimenti: ${rif}.` };
     else if (st.rientro && lt && lt.oggi) pr = { az: 'mantieni', tone: 'warn', titolo: 'Rientro: non avanzare', testo: `Rientro in fase acuta: non aumentare le proteine finché il quadro non migliora in modo sostenuto. Riferimenti: ${rif}.` };
-    else if (st.rientro || uProb) pr = { az: 'riduci', tone: 'warn', titolo: 'Torna all\'ultimo livello tollerato', testo: `${st.rientro ? 'Rientro in fase acuta' : 'Urea o UCR in aumento dopo un aumento proteico'}: la review 2026 propone il ritorno all'ultima esposizione tollerata (ipotesi di ricerca).${lt && !lt.oggi && lt.prot != null ? ` Ultimo livello tollerato: ${fmt(lt.prot, 2)} g/kg (giorno ${lt.n}).` : ''} Riferimenti: ${rif}.` };
-    else if (stop(mP) || nVai(mP) < 2) pr = { az: 'mantieni', tone: stop(mP) ? 'warn' : 'info', titolo: 'Mantieni, non salire', testo: (stop(mP) ? 'Ci sono segnali che sconsigliano di aumentare le proteine.' : 'I segnali favorevoli non bastano ancora per aumentare.') + ` Riferimenti: ${rif}.` };
+    else if (st.rientro || ureaDoppia || ucrTardi) pr = { az: 'riduci', tone: 'warn', titolo: 'Torna all\'ultimo livello tollerato', testo: `${st.rientro ? 'Rientro in fase acuta' : ucrTardi ? 'UCR in aumento dopo un aumento proteico' : 'Urea più che raddoppiata'}: la review 2026 propone il ritorno all'ultima esposizione tollerata (ipotesi di ricerca).${ucrTardi && !st.rientro ? ` Prima dell'aumento: ${fmt(tProt.a[1], 2)} g/kg (giorno ${tProt.a[0]}).` : lt && !lt.oggi && lt.prot != null ? ` Ultimo livello tollerato: ${fmt(lt.prot, 2)} g/kg (giorno ${lt.n}).` : ''} Riferimenti: ${rif}.` };
+    else if (stop(mP) || nVai(mP) < 2) pr = { az: 'mantieni', tone: stop(mP) ? 'warn' : 'info', titolo: 'Mantieni, non salire', testo: (stop(mP) ? 'Ci sono segnali che sconsigliano di aumentare le proteine.' : 'I segnali favorevoli non bastano ancora per aumentare.') + (ucrDopoProt && n <= 10 ? ' L\'UCR sale dopo un aumento proteico, ma fino al giorno 10 sale anche per la fase acuta (Paulus 2025): mantieni e ricontrolla urea e creatinina.' : '') + ` Riferimenti: ${rif}.` };
     else if (aTarget) pr = { az: 'mantieni', tone: 'ok', titolo: 'Sei già al target del profilo', testo: `Proteine ${fmt(c.protKg, 2)} g/kg. Riferimenti: ${rif}.` };
     else pr = { az: 'sali', tone: 'ok', titolo: 'Puoi salire verso il target', testo: `Aumenta a gradini (per l'app un'escalation è un aumento ≥ 0,2 g/kg) e ricontrolla urea, UCR e bilancio dopo ogni passo; dopo il giorno 7, con bilancio moderato–severo, il protocollo porta al target o fino a 1,5 g/kg se tollerato. Riferimenti: ${rif}.` };
 
