@@ -21,7 +21,7 @@
     ['quadro', 'Quadro', 'Quadro clinico', ['sofa', 'nora', 'temp']],
     ['infiammazione', 'Infiammazione', 'Infiammazione e risposta', ['pcr', 'nlr', 'alb', 'igf1']],
     ['azoto', 'Azoto', 'Metabolismo azotato', ['nb', 'urea', 'ucr', 'creat']],
-    ['elettroliti', 'Elettroliti', 'Elettroliti e rialimentazione', ['p', 'k', 'mg', 'na', 'ca']],
+    ['elettroliti', 'Elettroliti', 'Elettroliti e rialimentazione', ['p', 'k', 'mg', 'na', 'na_ega', 'ca']],
     ['glicemia', 'Glicemia e fegato', 'Glicemia, lipidi e fegato', ['glic', 'ins', 'insh', 'tg', 'ast']],
     ['endocrino', 'Ormoni', 'Asse endocrino', ['cortisolo', 'acth', 'ft3', 'ft4', 'tsh']],
     ['vitamine', 'Vitamine', 'Vitamine', ['vitd', 'folati', 'b12']],

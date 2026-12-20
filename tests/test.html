@@ -613,10 +613,10 @@ async function run() {
     const lab = { p: 3, mg: 2, k: 4, na: 140, ca: 9, creat: 0.8, urea_f: 40, glic_media: 140, tg: 150, ast: 30, alt: 30, alb: 3, uun: 700, diuresi: 2, peso: 80, bilancio: 0, pcr: 50 };
     const mg5 = extra => ({ 1: { ...lab, via: 'SNG', prot: 100, fase: 'Subacuta' }, 5: { via: 'SNG', prot: 100, fase: 'Subacuta', ...extra } });
     const m1 = mo('mo1', { 1: { via: 'Digiuno', fase: 'Acuta' } });
-    log(['Fosfato', 'Magnesio', 'Potassio', 'Sodio', 'Calcio', 'Urea e creatinina', 'Glicemia', 'Trigliceridi', 'AST e ALT', 'Albumina', 'PCR', 'Azoto urinario (24 h)', 'Peso', 'Bilancio idrico'].every(x => m1.fare.includes(x))
+    log(['Fosfato', 'Magnesio', 'Potassio (emogas)', 'Sodio', 'Calcio', 'Urea e creatinina', 'Glicemia', 'Trigliceridi', 'AST e ALT', 'Albumina', 'PCR', 'Azoto urinario (24 h)', 'Peso', 'Bilancio idrico'].every(x => m1.fare.includes(x))
       && ['25-OH vitamina D', 'Folati', 'Vitamina B12'].every(x => m1.poi.includes(x)) && !m1.fare.includes('Ristagno gastrico'), 'dosare: all\'ingresso tutto il pannello del protocollo è da fare, vitamine solo dopo la seconda settimana, niente ristagno senza NE gastrica');
     const m5 = mo('mo2', mg5({}));
-    log(['Potassio', 'Sodio', 'Glicemia', 'Urea e creatinina', 'Ristagno gastrico'].every(x => m5.fare.includes(x)) && ['Fosfato', 'Magnesio', 'Trigliceridi', 'AST e ALT', 'Calcio', 'Azoto urinario (24 h)', 'Peso'].every(x => m5.ok.includes(x)), 'dosare: giorno 5 a basso rischio → quotidiani K, Na, glicemia, urea, creatinina e ristagno; il resto è settimanale');
+    log(['Potassio (emogas)', 'Sodio', 'Glicemia', 'Urea e creatinina', 'Ristagno gastrico'].every(x => m5.fare.includes(x)) && ['Fosfato', 'Magnesio', 'Trigliceridi', 'AST e ALT', 'Calcio', 'Azoto urinario (24 h)', 'Peso'].every(x => m5.ok.includes(x)), 'dosare: giorno 5 a basso rischio → quotidiani K, Na, glicemia, urea, creatinina e ristagno; il resto è settimanale');
     log(m5.ok.includes('PCR') && mo('mo2b', { 1: { ...lab }, 8: {} }).fare.includes('PCR'), 'dosare: PCR settimanale (a posto al giorno 5, da fare al giorno 8)');
     const m5r = mo('mo3', mg5({}), { rf_peso: 'Severo' });
     log(['Fosfato', 'Magnesio', 'Urea e creatinina'].every(x => m5r.fare.includes(x)), 'dosare: con rischio di rialimentazione fosfato, magnesio e funzione renale quotidiani fino al giorno 7');
@@ -883,6 +883,106 @@ async function run() {
       W.location.hash = '#/p/pc/esami'; await sleep(250);
       const riga = [...all(W, '#view table tbody tr')].map(r => r.textContent).find(t => t.startsWith('PCR')) || '';
       log(riga.includes('8–15') && !/NaN|undefined/.test(txt(W, '#view')), 'esami: la tabella confronta le ultime due PCR');
+    }
+
+    // ---------- importazione da M3, con un file Excel finto ----------
+    {
+      const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const col = i => String.fromCharCode(65 + i);
+      const foglio = righe => '<?xml version="1.0"?><x:worksheet xmlns:x="m"><x:cols><x:col min="1" max="1"/></x:cols><x:sheetData>' + righe.map((r, i) => '<x:row r="' + (i + 1) + '">'
+        + r.map((v, j) => v == null ? '<x:c r="' + col(j) + (i + 1) + '" s="0"/>' : typeof v === 'number' ? '<x:c r="' + col(j) + (i + 1) + '"><x:v>' + v + '</x:v></x:c>'
+          : '<x:c r="' + col(j) + (i + 1) + '" t="inlineStr"><x:is><x:t>' + esc(v) + '</x:t></x:is></x:c>').join('') + '</x:row>').join('') + '</x:sheetData></x:worksheet>';
+      const comprimi = async t => new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+      const zip = async file => {
+        const parti = [], indice = []; let off = 0;
+        const n16 = v => [v & 255, v >> 8 & 255], n32 = v => [...n16(v), ...n16(v >>> 16)];
+        for (const [nome, t] of Object.entries(file)) {
+          const d = await comprimi(t), nb = new TextEncoder().encode(nome);
+          const loc = new Uint8Array([...n32(0x04034b50), ...n16(20), ...n16(0), ...n16(8), ...n32(0), ...n32(0), ...n32(d.length), ...n32(t.length), ...n16(nb.length), ...n16(0)]);
+          indice.push(new Uint8Array([...n32(0x02014b50), ...n16(20), ...n16(20), ...n16(0), ...n16(8), ...n32(0), ...n32(0), ...n32(d.length), ...n32(t.length), ...n16(nb.length), ...n16(0), ...n16(0), ...n16(0), ...n16(0), ...n32(0), ...n32(off)]), nb);
+          parti.push(loc, nb, d); off += loc.length + nb.length + d.length;
+        }
+        const dim = indice.reduce((a, b) => a + b.length, 0), n = Object.keys(file).length;
+        const fine = new Uint8Array([...n32(0x06054b50), ...n16(0), ...n16(0), ...n16(n), ...n16(n), ...n32(dim), ...n32(off), ...n16(0)]);
+        return new Blob([...parti, ...indice, fine]).arrayBuffer();
+      };
+      const G = 46000, h = (g, ora) => G + g - 1 + ora / 24;          // giorno g di reparto, a una certa ora
+      const es = (g, ora, esito, v, u, esame, ric) => [ric || 1, esame || esito, esito, h(g, ora), v, u];
+      const gas = (g, ora, esito, v, u) => es(g, ora, esito, v, u, 'aSg-Emogasanalisi (Arteriosa)');
+      const fogli = [
+        ['Sintesi ricoveri', [['#', 'Codice cartella', 'Sesso', 'Data di nascita', 'Età', 'Data ingresso reparto', 'Data dimissione', 'Durata ricovero (in ore)', 'Nome diagnosi principale'],
+          [1, 'SEGRETO-CARTELLA', 'F', '01/02/1960', 66, h(1, 15), h(4, 10), 67, 'Diagnosi di prova'], [2, 'ALTRO', 'M', '03/04/1970', 56, h(3, 8), null, 48, 'Altra prova']]],
+        ['Esami di laboratorio', [['Identificativo ricovero', 'Esame', 'Esito', 'Data e ora', 'Valore numerico', 'Unità di misura'],
+          es(0, 20, 'S-Urea', 99, 'mg/dL'),
+          es(1, 18, 'S-Urea', 40, 'mg/dL'), es(1, 22, 'S-Urea', 60, 'mg/dL'), es(2, 6, 'S-Urea', 48, 'mg/dL'),
+          es(1, 18, 'S-Albumina', 31, 'g/L'), es(1, 18, 'S-Magnesio Totale', 2, 'mEq/L'), es(2, 6, 'S-Fosforo Inorganico', 1.8, 'mg/dL'), es(2, 6, 'S-Fosfatasi Alcalina', 80, 'U/L'),
+          es(1, 18, 'S-Potassio', 4.1, 'mmoli/L'), es(1, 15, 'K', 5.5, 'mmoli/L', 'vSg-Emogasanalisi (Venosa)'), gas(1, 16, 'K', 3.1, 'mmoli/L'), es(2, 9, 'K', 3.6, 'mmoli/L', 'vSg-Emogasanalisi (Venosa)'),
+          es(1, 18, 'S-Sodio', 141, 'mmoli/L'), gas(1, 19, 'Na', 137, 'mmoli/L'), gas(2, 9, 'Na', 138, 'mmoli/L'),
+          gas(1, 16, 'Hb', 9.9, 'g/dL'), es(2, 6, 'Emoglobina', 104, 'g/L', 'Sg-Emocromo'),
+          es(1, 18, 'S-Glucosio', 100, 'mg/dL'), gas(1, 20, 'Glucosio', 200, 'mg/dL'),
+          es(2, 6, 'U-Urea', 1000, 'mg/dL'), es(2, 6, '24hU-Urea', 20000, 'mg/24h'),
+          es(1, 18, 'S-Cortisolo', 200, 'ug/L'), es(2, 7, 'S-Cortisolo', 180, 'ug/L'),
+          es(2, 6, 'S-Creatinina', 0.8, 'mg/dL'), es(2, 6, 'S-Trigliceridi', 2, 'unità-strana'), es(2, 6, 'S-Sodio', 900, 'mmoli/L'),
+          es(2, 6, 'Linfociti', 12, '%', 'Sg-Formula Leucocitaria'), es(2, 6, 'Linfociti', 1.234, '10exp9/L', 'Sg-Formula Leucocitaria'),
+          es(9, 6, 'S-Urea', 70, 'mg/dL'), es(1, 18, 'S-Urea', 77, 'mg/dL', null, 2)]],
+        ['Prescrizioni', [['Identificativo ricovero', 'Data inizio prescrizione', 'Peso paziente in kg'], [1, h(2, 9), 82], [1, h(1, 17), 80], [2, h(3, 9), 55]]],
+      ];
+      const file = { 'xl/workbook.xml': '<workbook>' + fogli.map(([n], i) => '<sheet name="' + n + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</workbook>',
+        'xl/_rels/workbook.xml.rels': '<Relationships>' + fogli.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Target="/xl/worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>' };
+      fogli.forEach(([, r], i) => file['xl/worksheets/sheet' + (i + 1) + '.xml'] = foglio(r));
+      const bytes = await zip(file);
+
+      const A = await W.NT.m3.apri(bytes);
+      log(A.ricoveri.length === 2 && A.ricoveri[0].n === 2 && A.ricoveri[1].sesso === 'F' && A.ricoveri[1].eta === 66, 'M3: elenco dei ricoveri, dal più recente, con sesso ed età');
+      const d = await A.leggi(1), g1 = d.giorni[1], g2 = d.giorni[2];
+      log(Object.keys(d.giorni).join() === '1,2' && g1.urea_i === 40 && g1.urea_f === 48 && g2.urea_i === 48 && g2.urea_f === undefined, 'M3: primo prelievo del giorno, urea di fine = giorno dopo, fuori ricovero esclusi');
+      log(g1.alb === 3.1 && g1.mg === 2.4 && g1.cortisolo === undefined && g2.cortisolo === 18 && g2.p === 1.8 && g2.creat === 0.8, 'M3: unità convertite, cortisolo solo al mattino, fosforo distinto da fosfatasi');
+      log(g1.k === 3.1 && g2.k === 3.6 && g1.na === 141 && g1.na_ega === 137 && g2.na_ega === 138 && g1.hb === undefined && g2.hb === 10.4, 'M3: potassio solo da emogas (arterioso prima del venoso), sodio separato, emoglobina solo da laboratorio');
+      log(g1.glic_media === 150 && g1.glic_max === 200, 'M3: glicemia media e massima di laboratorio ed emogas');
+      log(g1.uun === 1000 && g1.uun_tot === 20 && g2.uun === undefined && g2.linf === 1.23, 'M3: urea urinaria del mattino al giorno prima; linfociti in numero assoluto');
+      log(d.peso === 80 && d.ignoti.join() === 'Trigliceridi (unità-strana)' && d.fuori.na === 1 && g2.na === undefined, 'M3: peso dalla prima prescrizione, unità ignote e valori impossibili segnalati e scartati');
+
+      const pz = { code: 'X', days: { 1: { creat: 9, via: 'SNG' } } };
+      const s1 = W.NT.m3.applica(pz, d.giorni, '');
+      log(pz.days[1].creat === 9 && pz.days[1].urea_i === 40 && pz.days[1]._i.urea_i === 40 && pz.days[1]._i.creat === undefined && s1.giornate === 2, 'M3: scrive nelle giornate senza toccare i valori a mano');
+      delete pz.days[2].creat; pz.days[1].alb = 2.0;
+      const nuovi = { 1: { urea_i: 41, alb: 3.3 }, 2: { creat: 0.8 } };
+      W.NT.m3.applica(pz, nuovi, '');
+      log(pz.days[1].urea_i === 41 && pz.days[1].alb === 2.0 && pz.days[2].creat === undefined, 'M3: un nuovo import aggiorna i suoi valori, non quelli corretti o cancellati a mano');
+      log(W.NT.m3.applica(pz, nuovi, '').giornate === 0 && W.NT.m3.discordanza(pz, { 1: { urea_i: 90 } }) === 1, 'M3: ripetuto non cambia nulla; valori smentiti riconosciuti');
+
+      const aspetta = async f => { for (let i = 0; i < 400 && !f(); i++) await sleep(50); };      // la lettura del file non segue il tempo simulato
+      DB().patients = []; W.eval('save()'); W.location.hash = '#/'; await sleep(150);
+      log(!!W.document.querySelector('a[href="#/m3"]'), 'M3: pulsante nella pagina iniziale');
+      W.location.hash = '#/m3'; await sleep(150);
+      const inp = W.document.querySelector('#m3file'), dt = new W.DataTransfer();
+      dt.items.add(new W.File([bytes], 'finto.xlsx')); inp.files = dt.files; inp.dispatchEvent(new W.Event('change')); await aspetta(() => all(W, '.m3r').length);
+      log(all(W, '.m3r').length === 2, 'M3: scelto il file compare l\'elenco');
+      W.document.querySelector('.m3r[data-n="1"]').click(); await aspetta(() => W.document.querySelector('form[data-form=m3]'));
+      const largo = () => W.document.documentElement.scrollWidth <= W.innerWidth;
+      log(!!W.document.querySelector('form[data-form=m3]') && W.document.querySelector('#m3peso').value === '80' && W.document.querySelector('#m3sex').value === 'F' && largo(), 'M3: scheda del ricovero con sesso, età e peso già scritti');
+      W.document.querySelector('#m3height').value = '165'; W.document.querySelector('#m3dx').value = 'TBI';
+      W.document.querySelector('form[data-form=m3] .btn.primary').click(); await sleep(300);
+      const p = DB().patients[0], salvato = W.localStorage.getItem('nutrineuro.v1');
+      log(DB().patients.length === 1 && p.age === 66 && p.height === 165 && p.days[1].urea_i === 40 && txt(W, '#m3corpo').includes('Importato'), 'M3: crea il paziente con le giornate');
+      log(!/SEGRETO|01\/02\/1960|Diagnosi di prova|46000/.test(salvato), 'M3: nel dispositivo non restano codici, data di nascita, diagnosi o date');
+      W.location.hash = '#/p/' + p.id + '/esami'; await sleep(200);
+      W.eval("[...document.querySelectorAll('#view .chipb, #view button')].find(b => b.textContent.trim() === 'Elettroliti')?.click()"); await sleep(200);
+      log(['Sodio (laboratorio)', 'Sodio (emogas)', 'Potassio (emogas)'].every(t => txt(W, '#view').includes(t)), 'esami: due grafici del sodio, laboratorio ed emogas, e potassio da emogas');
+      for (const h of ['', '/giornate', '/esami', '/nutrizione', '/q/2', '/d/1']) {
+        W.location.hash = '#/p/' + p.id + h; await sleep(150);
+        log(!/NaN|undefined/.test(txt(W, '#view')) && largo(), 'M3: vista ' + (h || 'cruscotto') + ' del paziente importato senza errori');
+      }
+      p.days[1].via = 'SNG'; p.days[1].kcal = 900; W.eval('save()');
+      W.location.hash = '#/p/' + p.id + '/q/2'; await sleep(200);
+      const campo = k => (W.document.querySelector('form[data-form=day] [name=' + k + ']') || {}).value;
+      log(campo('kcal') === '900' && campo('via') === 'SNG' && campo('urea_i') === '48', 'M3: la giornata con i soli esami si precompila da quella scritta a mano');
+      W.location.hash = '#/p/' + p.id; await sleep(150);
+      W.document.querySelector('[data-act=newDay]').click(); await sleep(200);
+      const primaPiu = W.location.hash;
+      DB().patients[0].days[2].via = 'SNG'; W.eval('save()'); W.location.hash = '#/p/' + p.id; await sleep(150);
+      W.document.querySelector('[data-act=newDay]').click(); await sleep(200);
+      log(primaPiu.endsWith('/q/2') && W.location.hash.endsWith('/q/3'), 'M3: il tasto + apre l\'ultima giornata se ha solo gli esami, altrimenti la successiva');
     }
 
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------

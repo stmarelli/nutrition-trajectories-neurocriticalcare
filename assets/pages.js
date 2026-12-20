@@ -41,7 +41,7 @@
       : `<div class="card empty full">${ic('user', 36)}<p><b>Nessun paziente ancora</b><br>Crea il primo con il pulsante in alto: basta un codice fittizio.</p></div>`;
     return { title: 'Nutrition Trajectories', sub: 'in NeuroCriticalCare', back: null, html: `<div class="home">
       <section class="hero"><h2>I tuoi pazienti</h2><p>${db.patients.length ? db.patients.length + (db.patients.length === 1 ? ' paziente seguito' : ' pazienti seguiti') + ' · la nutrizione segue la traiettoria di ognuno' : 'Nutrizione personalizzata in neuro-rianimazione, guidata dalle traiettorie'}</p>
-        <div class="btns"><a class="btn" href="#/new">${ic('plus', 18)} Nuovo paziente</a><a class="btn" href="#/calc">${ic('calc', 18)} Calcolo rapido</a>${db.patients.some(q => q.demo) ? '' : `<button class="btn" data-act="demo">${ic('activity', 18)} Prova con un paziente simulato</button>`}</div></section>
+        <div class="btns"><a class="btn" href="#/new">${ic('plus', 18)} Nuovo paziente</a><a class="btn" href="#/m3">${ic('upload', 18)} Importa da M3</a><a class="btn" href="#/calc">${ic('calc', 18)} Calcolo rapido</a>${db.patients.some(q => q.demo) ? '' : `<button class="btn" data-act="demo">${ic('activity', 18)} Prova con un paziente simulato</button>`}</div></section>
       ${lista}
       <h2>Backup dei dati</h2>
       <div class="card full"><div class="${scaduto ? 'note' : 'muted'}" style="margin:0 0 12px">${giorni === null ? 'Nessun backup ancora.' : 'Ultimo backup: ' + (giorni === 0 ? 'oggi' : giorni + ' giorni fa') + '.'}

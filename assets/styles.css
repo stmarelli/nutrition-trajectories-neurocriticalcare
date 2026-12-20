@@ -282,3 +282,11 @@ details.ins>summary{cursor:pointer;font-weight:620;padding:10px 0 6px;font-size:
 .curbar .chip{margin:0} .curbar .evt{color:var(--ev);font-weight:650;font-size:.8rem}
 .esami h2,#e-lettura{scroll-margin-top:125px}
 @media (min-width:880px){ .curbar{top:122px} .esami h2,#e-lettura{scroll-margin-top:180px} }
+
+/* Importazione da M3: elenco dei ricoveri */
+#m3corpo{scroll-margin-top:72px}
+.m3lista{max-height:55vh;overflow-y:auto;margin:10px 0}
+.m3r{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 8px;cursor:pointer}
+.m3r span{display:block;color:var(--muted);font-size:.85rem}
+.m3r[hidden],#m3nuovo[hidden]{display:none}
+fieldset#m3nuovo{border:0;padding:0;margin:0;min-width:0}

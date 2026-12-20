@@ -10,6 +10,8 @@ Tutti i dati restano nel browser del dispositivo in uso (memoria locale): non c'
 
 I dati non si sincronizzano da soli tra telefono e computer o tra colleghi: si usano «Esporta backup» e «Importa backup», oppure, per passare un solo paziente, «Esporta / invia questo paziente» nella scheda Profilo. All'import le giornate si uniscono una per una (vale la modifica più recente, con la sigla di chi l'ha fatta), un paziente con codice già presente viene rinominato, e «Annulla ultimo import» in Home ripristina lo stato precedente. Il file va inviato solo con canali approvati dall'ospedale. Senza backup, cancellando i dati del browser o cambiando telefono si perdono.
 
+**Importazione da M3** (pulsante nella Home): l'esportazione Excel della cartella clinica viene letta sul dispositivo, senza inviarla né salvarla. Si sceglie un ricovero e l'app scrive gli esami di laboratorio nelle giornate di un paziente nuovo o già presente; sesso, età e peso sono proposti dal file, altezza e diagnosi si inseriscono a mano. Il potassio viene solo dall'emogas, l'emoglobina solo dal laboratorio e il sodio resta doppio (laboratorio ed emogas, con due grafici). Nome, data di nascita e codici di cartella non entrano nell'app, e i valori scritti o corretti a mano non vengono sovrascritti. Il file esportato contiene identificativi: non va mai aggiunto a questo repository.
+
 ## Come si usa
 
 - Telefono: apri l'indirizzo dell'app e scegli «Aggiungi a schermata Home»; poi funziona anche senza rete.
@@ -26,6 +28,7 @@ Per provare tutto senza inserire dati: «Prova con un paziente simulato» nella 
 ## Struttura del repository
 
 - `index.html`: schema dei campi, calcoli (REE, bilancio azotato, UCR), lettura metabolica, tendenze, grafici e schede della giornata.
+- `assets/m3.js`: importazione degli esami dall'esportazione Excel di M3 (lettura del file senza librerie, scelta dei valori giornalieri, unità).
 - `assets/traj.js`: fasi, eventi e rientro, tolleranza metabolica, ultimo livello tollerato, risposta all'ultimo aumento, decisione, rivalutazione, prossime misure e grafico della traiettoria.
 - `assets/pages.js`: home, struttura del paziente, Cruscotto e paziente simulato.
 - `assets/ingresso.js`: pagina «Valutazione all'ingresso» (peso e polpaccio, NUTRIC e rischio di rialimentazione, malnutrizione secondo i criteri GLIM, ecografia di partenza).

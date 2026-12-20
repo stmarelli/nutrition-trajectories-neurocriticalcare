@@ -66,8 +66,8 @@
     const lista = [
       v('Fosfato', [['p']], inizio || fosfBasso || sottoNE || crrt || rientro ? 1 : 7, fosfPerche),
       v('Magnesio', [['mg']], inizio || rientro ? 1 : 7, inizio ? inizioTxt : rientro ? 'rientro in fase acuta' : 'settimanale (6.8); Berger 2019: ogni giorno'),
-      v('Potassio', [['k']], 1, 'revisione di ogni mattina (6.10)'),
-      v('Sodio', [['na']], 1, 'revisione di ogni mattina (6.10)'),
+      v('Potassio (emogas)', [['k']], 1, 'revisione di ogni mattina (6.10)'),
+      v('Sodio', [['na', 'na_ega']], 1, 'revisione di ogni mattina (6.10)'),
       v('Calcio', [['ca']], 7, 'ingresso e poi settimanale (6.8)'),
       v('Urea e creatinina', [['creat'], ['urea_f', 'urea_i']], 1, renale ? 'AKI o CRRT' : 'ogni giorno (6.10)'),
       v('Glicemia', [['glic_media', 'glic_max']], 1, 'ogni giorno (6.10); Berger 2019: almeno due volte al giorno'),

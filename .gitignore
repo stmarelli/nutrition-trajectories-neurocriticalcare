@@ -5,3 +5,7 @@
 
 # Immagine sorgente dell'icona (non pubblicata)
 Neurocritical Care Nutrition Trajectory.png
+
+# Esportazioni di dati clinici: mai nel repository
+*.xlsx
+*.xls

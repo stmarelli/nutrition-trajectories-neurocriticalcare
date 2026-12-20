@@ -59,6 +59,7 @@
 <script src="assets/calorimetria.js"></script>
 <script src="assets/esami.js"></script>
 <script src="assets/regole.js"></script>
+<script src="assets/m3.js"></script>
 <script>
 'use strict';
 
@@ -143,7 +144,7 @@ const GROUPS = [
   ]},
   { id: 'fick', title: 'Emodinamica: VO₂ con il principio di Fick', open: false, fields: [
     { k: 'co', l: 'Gittata cardiaca', u: 'L/min', min: 1, max: 20, step: 0.1, s: 'Gittata cardiaca' },
-    { k: 'hb', l: 'Emoglobina', u: 'g/dl', min: 3, max: 20, step: 0.1, s: 'Hb' },
+    { k: 'hb', l: 'Emoglobina (laboratorio)', u: 'g/dl', min: 3, max: 20, step: 0.1, s: 'Hb' },
     { k: 'sao2', l: 'SaO₂', u: '%', min: 50, max: 100, s: 'SaO₂' },
     { k: 'svo2', l: 'SvO₂ (venoso misto o centrale)', u: '%', min: 20, max: 100, s: 'SvO₂' },
   ]},
@@ -170,10 +171,11 @@ const GROUPS = [
     { k: 'pcr', l: 'PCR', u: 'mg/L', min: 0, max: 600, step: 0.1 },
     { k: 'alb', l: 'Albumina', u: 'g/dl', min: 0.5, max: 6, step: 0.1 },
     { k: 'igf1', l: 'IGF-1', u: 'ng/ml', min: 0, max: 600 },
-    { k: 'k', l: 'Potassio', u: 'mmol/L', min: 1.5, max: 9, step: 0.1 },
+    { k: 'k', l: 'Potassio (emogas)', u: 'mmol/L', min: 1.5, max: 9, step: 0.1 },
     { k: 'p', l: 'Fosforo', u: 'mg/dl', min: 0.2, max: 12, step: 0.1 },
     { k: 'mg', l: 'Magnesio', u: 'mg/dl', min: 0.3, max: 6, step: 0.1 },
-    { k: 'na', l: 'Sodio', u: 'mmol/L', min: 100, max: 180 },
+    { k: 'na', l: 'Sodio (laboratorio)', u: 'mmol/L', min: 100, max: 180 },
+    { k: 'na_ega', l: 'Sodio (emogas)', u: 'mmol/L', min: 100, max: 180 },
     { k: 'tg', l: 'Trigliceridi', u: 'mg/dl', min: 20, max: 3000 },
     { k: 'nh3', l: 'Ammoniemia (se funzione epatica alterata)', u: 'µmol/L', min: 5, max: 500 },
     { k: 'ca', l: 'Calcio totale', u: 'mg/dl', min: 4, max: 18, step: 0.1 },
@@ -392,7 +394,7 @@ function exportCsv() {
 // Ogni giornata salvata porta ora e sigla dell'ultima modifica (_m); le giornate cancellate lasciano una traccia (deleted).
 const PROFILO = ['code', 'sex', 'age', 'height', 'peso', 'dx'].concat(RISK_FIELDS.filter(r => r.k).map(r => r.k));
 const dayT = d => d && d._m && d._m.t ? d._m.t : 0;
-const canonDay = d => JSON.stringify(Object.keys(d).filter(k => k !== '_m').sort().map(k => [k, d[k]]));
+const canonDay = d => JSON.stringify(Object.keys(d).filter(k => k[0] !== '_').sort().map(k => [k, d[k]]));
 
 function mergePatient(mio, q, st) {
   // anagrafica e profilo di rischio: vince la scheda con il profilo modificato più di recente
@@ -1114,9 +1116,10 @@ const CHARTS = [
   { g: 'Infiammazione e risposta', id: 'igf1', title: 'IGF-1', unit: 'ng/ml', dec: 0, series: [{ n: 'IGF-1', cls: 's1', get: (d, c) => d.igf1 }] },
   { g: 'Infiammazione e risposta', id: 'alb', title: 'Albumina', unit: 'g/dl', series: [{ n: 'Albumina', cls: 's1', get: (d, c) => d.alb }] },
   { g: 'Elettroliti e rialimentazione', id: 'p', title: 'Fosforo', unit: 'mg/dl', lines: [{ y: 2, l: '2,0 (0,65 mmol/L)' }], series: [{ n: 'Fosforo', cls: 's1', get: (d, c) => d.p }] },
-  { g: 'Elettroliti e rialimentazione', id: 'k', title: 'Potassio', unit: 'mmol/L', lines: [{ y: 3.5, l: '3,5' }], series: [{ n: 'Potassio', cls: 's1', get: (d, c) => d.k }] },
+  { g: 'Elettroliti e rialimentazione', id: 'k', title: 'Potassio (emogas)', unit: 'mmol/L', lines: [{ y: 3.5, l: '3,5' }], series: [{ n: 'Potassio', cls: 's1', get: (d, c) => d.k }] },
   { g: 'Elettroliti e rialimentazione', id: 'mg', title: 'Magnesio', unit: 'mg/dl', dec: 2, lines: [{ y: 1.7, l: '1,7' }], series: [{ n: 'Magnesio', cls: 's1', get: (d, c) => d.mg }] },
-  { g: 'Elettroliti e rialimentazione', id: 'na', title: 'Sodio', unit: 'mmol/L', dec: 0, series: [{ n: 'Sodio', cls: 's1', get: (d, c) => d.na }] },
+  { g: 'Elettroliti e rialimentazione', id: 'na', title: 'Sodio (laboratorio)', unit: 'mmol/L', dec: 0, series: [{ n: 'Sodio', cls: 's1', get: (d, c) => d.na }] },
+  { g: 'Elettroliti e rialimentazione', id: 'na_ega', title: 'Sodio (emogas)', unit: 'mmol/L', dec: 0, series: [{ n: 'Sodio', cls: 's1', get: (d, c) => d.na_ega }] },
   { g: 'Glicemia e lipidi', id: 'glic', title: 'Glicemia', unit: 'mg/dl', dec: 0, series: [{ n: 'Media', cls: 's1', get: (d, c) => d.glic_media }, { n: 'Massima', cls: 's2', get: (d, c) => d.glic_max }] },
   { g: 'Glicemia e lipidi', id: 'ins', title: 'Insulina totale', unit: 'UI/die', series: [{ n: 'Insulina', cls: 's1', get: (d, c) => d.ins }] },
   { g: 'Glicemia e lipidi', id: 'tg', title: 'Trigliceridi', unit: 'mg/dl', dec: 0, series: [{ n: 'Trigliceridi', cls: 's1', get: (d, c) => d.tg }] },
@@ -1204,6 +1207,7 @@ function render() {
   else if (parts[0] === 'settings') v = viewSettings();
   else if (parts[0] === 'calc') v = viewCalc();
   else if (parts[0] === 'regole') v = NT.viewRegole();
+  else if (parts[0] === 'm3') v = NT.viewM3();
   else if (p && parts[2] === 'edit') v = viewPatientForm(p);
   else if (p && parts[2] === 'd') v = viewDay(p, parseInt(parts[3], 10));
   else if (p && parts[2] === 'q') v = viewQuick(p, parseInt(parts[3], 10));
@@ -1435,7 +1439,7 @@ const QSEC = [
              { title: 'Ho già un valore misurato (calorimetria o VCO₂ del ventilatore)', keys: ['ree_ic', 'vo2', 'vco2'] }] },
   { id: 'q_nut', title: 'Nutrizione erogata e peso', icon: 'droplet', keys: ['via', 'kcal', 'prot', 'propofol', 'peso'], extra: ['polpaccio', 'kcal_presc', 'prot_presc', 'sosp_h', 'sosp_m', 'gluc', 'citr'], extraTitle: 'Polpaccio, prescritto, sospensioni e altre calorie non nutrizionali (glucosio, citrato)' },
   { id: 'q_azo', title: 'Bilancio azotato', icon: 'layers', keys: ['uun', 'diuresi', 'uun_tot', 'urea_i', 'urea_f'], extra: ['tun', 'eff_urea', 'eff_vol', 'n_altro'], extraTitle: 'CRRT, azoto urinario totale, altre perdite' },
-  { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'tg', 'ca', 'ast', 'alt', 'vitd', 'folati', 'b12', 'neut', 'linf', 'cortisolo', 'acth', 'ft3', 'ft4', 'tsh'], extraTitle: 'Altri esami (sodio, calcio, trigliceridi, fegato, albumina, IGF-1, vitamine, emocromo, ormoni)' },
+  { id: 'q_lab', title: 'Esami: PCR, creatinina, elettroliti', icon: 'clipboard', keys: ['creat', 'pcr', 'p', 'k', 'mg'], extra: ['alb', 'igf1', 'na', 'na_ega', 'tg', 'ca', 'ast', 'alt', 'vitd', 'folati', 'b12', 'neut', 'linf', 'cortisolo', 'acth', 'ft3', 'ft4', 'tsh'], extraTitle: 'Altri esami (sodio, calcio, trigliceridi, fegato, albumina, IGF-1, vitamine, emocromo, ormoni)' },
   { id: 'q_gli', title: 'Glicemia e insulina', icon: 'zap', keys: ['ins_h', 'glic_max'], extra: ['glic_media', 'ins'], extraTitle: 'Altri dati glicemici' },
   { id: 'q_cute', title: 'Cute e lesioni da decubito', icon: 'layers', keys: ['braden', 'lpp', 'lpp_n', 'lpp_origine', 'lpp_sede'], open: false },
   { id: 'q_gi', title: 'Tolleranza gastrointestinale', icon: 'shield', keys: ['grv', 'vomito', 'diarrea'], extra: ['distens', 'stipsi', 'iap', 'procin'], extraTitle: 'Altri segni gastrointestinali', open: false },
@@ -1464,11 +1468,12 @@ function dayHead(p, n, modo) {
 }
 
 // Valori iniziali della giornata: quelli salvati, oppure (giornata nuova) i campi riportati da ieri
+const soloM3 = d => !!d && Object.keys(d).every(k => k[0] === '_' || (d._i && k in d._i));
 function dayInit(p, n) {
-  const nuovo = !p.days[n], prev = dayNums(p).filter(x => x < n).pop(), prevD = prev != null ? p.days[prev] : null;
+  const nuovo = !p.days[n] || soloM3(p.days[n]), prev = dayNums(p).filter(x => x < n && !soloM3(p.days[x])).pop(), prevD = prev != null ? p.days[prev] : null;
   const d = Object.assign({}, p.days[n] || {});
   { const i = NT.faseIdx(d.fase); if (i >= 0) d.fase = NT.FASI[i]; }
-  if (nuovo && prevD) for (const k of PREFILL) if (prevD[k] != null) d[k] = prevD[k];
+  if (nuovo && prevD) for (const k of PREFILL) if (prevD[k] != null && d[k] == null) d[k] = prevD[k];
   return { d, prevD, nuovo, prev };
 }
 const prefillNote = (nuovo, prev, prevD) => nuovo && prevD ? `<div class="hint" style="margin:0 0 10px">Fase, via, energia, proteine e peso sono precompilati dalla giornata ${prev}; il valore di ieri compare anche in ogni campo: tocca + per riprenderlo.</div>` : '';
@@ -1554,7 +1559,7 @@ function persistDay(form) {
   const p = patientById(form.dataset.id);
   if (!p || p.id === 'calc') return false;
   const d = applyForm(form, p.days[form.dataset.day] || {});
-  if (!Object.keys(d).some(k => k !== '_m')) return false;
+  if (!Object.keys(d).some(k => k[0] !== '_')) return false;
   d._m = { t: Date.now(), o: db.operatore || '' };            // ora e sigla dell'ultima modifica, per la condivisione
   p.days[form.dataset.day] = d; savePatient(p); form.dataset.dirty = '';
   return true;
@@ -1656,7 +1661,8 @@ const ACTIONS = {
   resetSettings: () => { db.settings = {}; save(); render(); },
   newDay: t => {
     const p = db.patients.find(q => q.id === t.dataset.id), n = dayNums(p);
-    location.hash = `#/p/${p.id}/q/${n.length ? n[n.length - 1] + 1 : 1}`;      // si apre direttamente la giornata successiva, in versione rapida
+    const u = n[n.length - 1];      // si apre la giornata successiva, in versione rapida; l'ultima se ha solo gli esami di M3
+    location.hash = `#/p/${p.id}/q/${!n.length ? 1 : soloM3(p.days[u]) ? u : u + 1}`;
   },
   delDay: t => {
     const p = db.patients.find(q => q.id === t.dataset.id);
@@ -1679,6 +1685,7 @@ document.addEventListener('submit', e => {
   const f = e.target;
   if (f.dataset.form === 'patient') submitPatient(f);
   if (f.dataset.form === 'day') submitDay(f);
+  if (f.dataset.form === 'm3') NT.m3Importa(f);
   if (f.dataset.form === 'settings') {
     for (const s of SETTINGS_DEF) { const v = parseFloat(f.elements[s.k].value); if (!isNaN(v)) db.settings[s.k] = v; }
     db.operatore = String(f.elements.operatore.value || '').trim().slice(0, 8);
