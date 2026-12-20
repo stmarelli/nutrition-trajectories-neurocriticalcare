@@ -54,9 +54,9 @@
   //  · PCR, UCR, insulina: variazione relativa ≥ trend_pct su trend_finestra valori (parametri) E variazione assoluta minima (sotto);
   //  · fosforo, due soglie con ruoli diversi: < 2,0 mg/dl (0,65 mmol/L) o calo ≥ 0,5 mg/dl (≈ 0,16 mmol/L) = intolleranza e rischio di rialimentazione, soprattutto all'inizio o a ogni aumento
   //    dell'apporto; < 0,8 mmol/L (≈ 2,5 mg/dl) = non ancora pronto per la fase tardiva (si ferma l'avanzamento, senza far tornare indietro).
-  NT.SOGLIE = { nora: 0.05, noraAlta: 0.2, sofaPeggio: 2, sofaAlto: 9, sofaMiglio: 2, sofaBasso: 2, pcrAbs: 10, ucrAbs: 2, insHAbs: 0.5, insAbs: 4, fosfCalo: 0.5, fosfMin: 2.0, fosfTardiva: 0.8, nbOk: -5, vecchio: 2 };
+  NT.SOGLIE = { nora: 0.05, noraAlta: 0.2, sofaPeggio: 2, sofaAlto: 9, sofaMiglio: 2, sofaBasso: 2, pcrAbs: 10, ucrAbs: 2, insHAbs: 0.5, insAbs: 4, fosfCalo: 0.5, fosfMin: 2.0, fosfTardiva: 0.8, nbOk: -5, vecchio: 2, pcrValida: 7 };
 
-  const trend = (p, n, d, f, absMin) => { const t = tendenza(serieOggi(p, n, d, f)); if (t && t.dir !== 0 && absMin != null && Math.abs(t.delta) < absMin) t.dir = 0; return t; };
+  const trend = (p, n, d, f, absMin, calcola = tendenza) => { const t = calcola(serieOggi(p, n, d, f)); if (t && t.dir !== 0 && absMin != null && Math.abs(t.delta) < absMin) t.dir = 0; return t; };
   const dirTxt = (t, u, k) => `${t.dir > 0 ? 'in aumento, ' : t.dir < 0 ? 'in calo, ' : ''}${variazione(t)} (${fmt(t.a[1], k || 0)} → ${fmt(t.b[1], k || 0)}${u ? ' ' + u : ''})`;
 
   // Ogni marcatore ha uno stato: 'ok' (concorde con l'avanzamento), 'sfav' (situazione sfavorevole ma non in peggioramento), 'peggio' (peggioramento oltre la soglia minima), null (dato non disponibile).
@@ -85,7 +85,7 @@
     for (const k of NT.eventiDi(d)) add('ev', 'Evento acuto', 'H', 'peggio', NT.evNome(k).toLowerCase());
     if (d.crrt === 'Sì' && pd && pd.crrt !== 'Sì') add('crrt', 'CRRT', 'H', 'peggio', 'appena avviata (supporto d\'organo in escalation)');
     // infiammazione: PCR
-    const tP = trend(p, n, d, x => x.pcr, S0.pcrAbs);
+    const tP = trend(p, n, d, x => x.pcr, S0.pcrAbs, tendenzaPCR);
     if (tP && fresco(tP)) add('pcr', 'PCR', 'R', tP.dir > 0 ? 'peggio' : 'ok', dirTxt(tP, 'mg/L'));
     else add('pcr', 'PCR', 'R', null, tP ? `ultimo valore al giorno ${tP.b[0]}` : d.pcr != null ? 'un solo valore: serve un secondo per il trend' : 'non inserita');
     // catabolismo: rapporto urea/creatinina (BUN/Cr)
@@ -276,7 +276,8 @@
   NT.decisione = function (p, n, d) {
     const c = derived(p, d), T = targets(p), st = NT.stato(p, n, d), sug = st.sug, fase = st.fase;
     const sr = f => serieOggi(p, n, d, f);
-    const tPCR = tendenza(sr(x => x.pcr)), tU = tendenza(sr((x, cc) => cc.bunCr)), tUrea = tendenza(sr((x, cc) => cc.ureaP));
+    // PCR: vale finché l'ultima misura ha al massimo 7 giorni (il prelievo è settimanale)
+    const tP2 = tendenzaPCR(sr(x => x.pcr)), tPCR = tP2 && tP2.b[0] >= n - NT.SOGLIE.pcrValida ? tP2 : null, tU = tendenza(sr((x, cc) => cc.bunCr)), tUrea = tendenza(sr((x, cc) => cc.ureaP));
     const tNB = tendenza(sr((x, cc) => cc.nbUso), S('nb_delta')), tProt = tendenza(sr((x, cc) => cc.protKg), 0.2);
     const ph = sr(x => x.p).slice(-2), phDrop = ph.length === 2 && ph[1][0] - ph[0][0] <= 2 && ph[0][1] - ph[1][1] >= 0.5;
     const gi = giInt(d), giDati = d.grv != null || d.vomito != null || d.diarrea != null || d.distens != null;
@@ -288,7 +289,7 @@
     else if (fase === 0) both('stop', 'Fase acuta: non forzare l\'avanzamento');
     else if (fase === 1 || fase === 2) both('vai', `Fase ${NT.FASI[fase].toLowerCase()}${st.da === 'suggerita' ? ' (suggerita dai dati)' : ''}`);
     else both('info', 'Fase non determinabile: indica noradrenalina, SOFA e mobilizzazione');
-    if (tPCR) both(tPCR.dir > 0 ? 'stop' : tPCR.dir < 0 ? 'vai' : 'info', `PCR ${tPCR.dir > 0 ? 'in aumento, ' : tPCR.dir < 0 ? 'in calo, ' : ''}${variazione(tPCR)} (${fmt(tPCR.a[1])} → ${fmt(tPCR.b[1])} mg/L)`);
+    if (tPCR) both(tPCR.dir > 0 ? 'stop' : tPCR.dir < 0 ? 'vai' : 'info', `PCR ${tPCR.dir > 0 ? 'in aumento, ' : tPCR.dir < 0 ? 'in calo, ' : ''}${variazione(tPCR)} (${fmt(tPCR.a[1])} → ${fmt(tPCR.b[1])} mg/L, giorni ${tPCR.a[0]}–${tPCR.b[0]})`);
     // --- tolleranza: fosforo, insulina, gastrointestinale, RQ (riguardano l'energia) ---
     const grave = pos(d.p) && d.p < 2.0;
     if (grave) mE.push({ tipo: 'stop', t: `Fosforo ${fmt(d.p, 1)} mg/dl (< 2,0): ipofosfatemia da rialimentazione` });
@@ -366,7 +367,7 @@
     else pr = { az: 'sali', tone: 'ok', titolo: 'Puoi salire verso il target', testo: `Aumenta a gradini (per l'app un'escalation è un aumento ≥ 0,2 g/kg) e ricontrolla urea, UCR e bilancio dopo ogni passo${tp.crrt ? '; in CRRT per il bilancio servono urea e volume dell\'effluente' : '; dopo il giorno 7, con bilancio moderato–severo, il protocollo porta al target o fino a 1,5 g/kg se tollerato'}. Riferimenti: ${rif}.` };
 
     const mancano = sug.mancano.slice();
-    if (!tPCR && !mancano.includes('PCR')) mancano.push('PCR di almeno due giorni');
+    if (!tPCR && !mancano.includes('PCR')) mancano.push('due misure di PCR, l\'ultima negli ultimi 7 giorni');
     if (!tU) mancano.push('urea e creatinina di almeno due giorni');
     if (c.nbUso == null) mancano.push(c.nb != null ? 'urea e volume dell\'effluente CRRT' : 'dati del bilancio azotato');
     if (!c.refMeasured) mancano.push('REE misurato (calorimetria o VO₂/VCO₂)');
@@ -436,7 +437,7 @@
     // esami e bilancio azotato
     const ultNB = righe.filter(([g, dg, c]) => c.nbUso != null).map(r => r[0]).pop(), ultPCR = righe.filter(([g, dg]) => pos(dg.pcr)).map(r => r[0]).pop();
     out.push({ k: 'Bilancio azotato', tone: ultNB == null ? 'todo' : n - ultNB >= 7 ? 'todo' : 'ok', t: ultNB == null ? 'non ancora calcolato' : `ultimo al giorno ${ultNB}: ripeti 24–48 h dopo ogni cambio di apporto proteico e almeno ogni settimana`, src: ['berger19'] });
-    out.push({ k: 'PCR, urea, creatinina', tone: ultPCR == null ? 'todo' : n - ultPCR >= 7 ? 'todo' : 'ok', t: ultPCR == null ? 'PCR non ancora inserita' : `ultima PCR al giorno ${ultPCR}: la traiettoria conta più del singolo valore`, src: ['paulus25', 'protocollo'] });
+    out.push({ k: 'PCR, urea, creatinina', tone: ultPCR == null ? 'todo' : n - ultPCR >= 7 ? 'todo' : 'ok', t: ultPCR == null ? 'PCR non ancora inserita' : `ultima PCR al giorno ${ultPCR}: la traiettoria conta più del singolo valore, e una misura a 3 giorni la rende più precisa`, src: ['paulus25', 'protocollo'] });
     return out;
   };
 

@@ -248,7 +248,7 @@ const SETTINGS_DEF = [
   { k: 'kcal_glucosio', l: 'Energia del glucosio infuso', u: 'kcal/g', def: 3.4, step: 0.1, hint: 'Glucosio monoidrato: contato come energia non nutrizionale.' },
   { k: 'kcal_citrato', l: 'Energia del citrato della CRRT', u: 'kcal/mmol', def: 0.59, step: 0.01, hint: 'Valore lordo (come da protocollo di misura): l\'apporto netto dipende dalla quota rimossa con l\'effluente.' },
   { k: 'vd_hme', l: 'Spazio morto del filtro HME e raccordi', u: 'ml', def: 50, step: 1, hint: 'Sempre presente nel paziente ventilato con HME: inserisci il valore del modello in uso (scheda tecnica del filtro). Il predefinito di 50 ml è una scelta dell\'app, non un valore dalla letteratura della cartella.' },
-  { k: 'trend_finestra', l: 'Finestra delle tendenze', u: 'n. valori', def: 3, step: 1, hint: 'Quanti valori recenti di ogni indicatore vengono confrontati (minimo 2). Scelta operativa dell\'app, non derivata da studi.' },
+  { k: 'trend_finestra', l: 'Finestra delle tendenze', u: 'n. valori', def: 3, step: 1, hint: 'Quanti valori recenti di ogni indicatore vengono confrontati (minimo 2); per la PCR sempre le ultime due misure. Scelta operativa dell\'app, non derivata da studi.' },
   { k: 'trend_pct', l: 'Variazione minima che conta per il consiglio', u: '%', def: 10, step: 1, hint: 'Sotto questa variazione relativa un indicatore non sposta fase né consiglio; il valore della variazione è sempre mostrato. Scelta operativa dell\'app, non derivata da studi.' },
   { k: 'fase_giorni', l: 'Giorni di concordanza per avanzare di fase', u: 'giorni', def: 2, step: 1, hint: 'Per passare a una fase più stabile tutti i marcatori disponibili devono essere concordi per questo numero di giorni consecutivi (il peggioramento invece è immediato). La van Zanten 2026 chiede un miglioramento «sostenuto» senza definirlo: 2 giorni (≈ 48 ore) è una scelta dell\'app, in linea con la finestra di 24–48 ore del cancello di prontezza metabolica.' },
   { k: 'ree_validita', l: 'Validità del REE misurato', u: 'giorni', def: 5, step: 1, hint: 'Nei giorni senza misura si usa l\'ultimo REE misurato, se più recente di questi giorni e senza eventi acuti dopo di lui; altrimenti la stima 25 kcal/kg. Scelta operativa dell\'app: il protocollo ripete la misura ogni 3–4 giorni.' },
@@ -807,6 +807,8 @@ function tendenza(pts, soglia) {
   const piccolo = soglia != null ? Math.abs(delta) < soglia : rel != null && Math.abs(rel) < S('trend_pct');
   return { a, b, delta, rel, dir: piccolo || delta === 0 ? 0 : delta > 0 ? 1 : -1 };
 }
+// La PCR di solito è settimanale: si confrontano le ultime due misure, altrimenti la tendenza coprirebbe due settimane
+function tendenzaPCR(pts) { return tendenza(pts.slice(-2)); }
 // La variazione con il suo segno: in percentuale, oppure come differenza (con i decimali indicati) dove la percentuale inganna o parte da zero
 const segnato = (x, dec) => { const r = +x.toFixed(dec); return (r > 0 ? '+' : '') + fmt(r || 0, dec); };
 const variazione = (t, dec) => dec == null && t.rel != null ? segnato(t.rel, 0) + '%' : segnato(t.delta, dec || 0);
@@ -822,7 +824,7 @@ function trendAdvice(p) {
   const tNB = tendenza(serie(p, (d, c) => c.nbUso), S('nb_delta'));
   const tU = tendenza(serie(p, (d, c) => c.bunCr));
   const tUrea = tendenza(serie(p, (d, c) => c.ureaP));
-  const tPCR = tendenza(serie(p, d => d.pcr));
+  const tPCR = tendenzaPCR(serie(p, d => d.pcr));
   const tIGF = tendenza(serie(p, d => d.igf1));
   const tREE = tendenza(serie(p, (d, c) => c.refOggi ? c.refKcal : null));
   const tIns = tendenza(serie(p, d => d.ins));
@@ -1283,12 +1285,12 @@ function tabTendenze(p) {
     ['REE misurato (kcal)', 0, (d, c) => c.refOggi ? c.refKcal : null], ['Energia / REE (%)', 0, (d, c) => c.pctRee],
     ['Proteine (g/kg)', 2, (d, c) => c.protKg, 0.2, 2], ['Insulina (UI/die)', 0, d => d.ins]];
   const righe = defs.map(([nome, dec, f, sg, diff]) => {
-    const t = tendenza(serie(p, f), sg);
+    const t = nome.startsWith('PCR') ? tendenzaPCR(serie(p, f)) : tendenza(serie(p, f), sg);
     return t ? `<tr><td>${nome}</td><td>${fmt(t.a[1], dec)}</td><td>${fmt(t.b[1], dec)}</td><td>${variazione(t, diff)}</td><td>${t.a[0]}–${t.b[0]}</td></tr>` : '';
   }).join('');
   const cards = trendAdvice(p).map(insightHtml).join('');
   return `<div class="card scroll"><table><thead><tr><th>Indicatore</th><th>Prima</th><th>Ora</th><th title="Variazione">Δ</th><th>Giorni</th></tr></thead><tbody>${righe}</tbody></table>
-      <div class="hint">Confronto tra il primo e l'ultimo dei ${S('trend_finestra')} valori più recenti. Δ è la variazione: in percentuale; per bilancio azotato (g N/die) e proteine (g/kg) è la differenza. Sul consiglio di oggi pesa solo oltre ±${S('trend_pct')}% (bilancio azotato ±${S('nb_delta')} g N/die; proteine ±0,2 g/kg; per il fosforo vale un calo di 0,5 mg/dl): soglie dell'app, modificabili in Parametri.</div></div>
+      <div class="hint">Confronto tra il primo e l'ultimo dei ${S('trend_finestra')} valori più recenti (per la PCR, le ultime due misure). Δ è la variazione: in percentuale; per bilancio azotato (g N/die) e proteine (g/kg) è la differenza. Sul consiglio di oggi pesa solo oltre ±${S('trend_pct')}% (bilancio azotato ±${S('nb_delta')} g N/die; proteine ±0,2 g/kg; per il fosforo vale un calo di 0,5 mg/dl): soglie dell'app, modificabili in Parametri.</div></div>
     <h2>Consigli sull'andamento</h2>${cards || '<p class="muted">Nessun andamento rilevante con i dati inseriti.</p>'}
     <div class="note">Se salire, mantenere o ridurre lo propone solo il «Consiglio di oggi» del Cruscotto, che mette insieme questi andamenti con fase, fosforo, tolleranza ed eventi. Sono indicazioni per ragionare sul singolo paziente, ricavate dagli studi della tua cartella: nessuno è un algoritmo validato e la maggior parte ha forza di evidenza bassa. La decisione resta clinica.</div>`;
 }

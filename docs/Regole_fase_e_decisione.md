@@ -9,7 +9,7 @@ Le fasi sono tre, sovrapposte e reversibili: Acuta (catabolica precoce, instabil
 **Marcatori del giorno.** Ogni marcatore disponibile è letto come concorde con l'avanzamento, sfavorevole (ma non in peggioramento), in peggioramento oppure non disponibile.
 
 - Clinica (gruppo H): noradrenalina (peggiora se sale di almeno 0,05 µg/kg/min rispetto al giorno prima; sfavorevole se ≥ 0,2), SOFA (peggiora se sale di almeno 2 punti; sfavorevole se ≥ 9 senza miglioramento), eventi acuti del giorno, CRRT appena avviata.
-- Risposta metabolica (gruppo R): PCR, rapporto urea/creatinina (BUN/Cr), insulina (UI/h massime se inserite, altrimenti UI/die), fosforo, bilancio azotato, tolleranza gastrointestinale. PCR, urea/creatinina e insulina peggiorano se aumentano sia in modo relativo (almeno `trend_pct`, 10%, sui più recenti `trend_finestra`, 3 valori) sia in modo assoluto (PCR ≥ 10 mg/L, urea/creatinina ≥ 2 punti, insulina ≥ 0,5 UI/h o 4 UI/die). Il fosforo ha due soglie con ruoli diversi: < 2,0 mg/dl (0,65 mmol/L) o un calo di almeno 0,5 mg/dl (circa 0,16 mmol/L) è intolleranza e rischio di rialimentazione (soprattutto all'avvio o a ogni aumento dell'apporto; Stoppe, Lee, Arabi 2026); sotto 0,8 mmol/L (≈ 2,5 mg/dl) il paziente non è ancora pronto per la fase tardiva, e questo ferma l'avanzamento senza far tornare indietro (scelta dell'app). Il bilancio azotato peggiora se cala di almeno `nb_delta` e resta sfavorevole se stabile ma sotto −5 g N/die. Un dato più vecchio di 2 giorni non conta.
+- Risposta metabolica (gruppo R): PCR, rapporto urea/creatinina (BUN/Cr), insulina (UI/h massime se inserite, altrimenti UI/die), fosforo, bilancio azotato, tolleranza gastrointestinale. PCR, urea/creatinina e insulina peggiorano se aumentano sia in modo relativo (almeno `trend_pct`, 10%, sui più recenti `trend_finestra`, 3 valori; la PCR sempre sulle ultime due misure) sia in modo assoluto (PCR ≥ 10 mg/L, urea/creatinina ≥ 2 punti, insulina ≥ 0,5 UI/h o 4 UI/die). Il fosforo ha due soglie con ruoli diversi: < 2,0 mg/dl (0,65 mmol/L) o un calo di almeno 0,5 mg/dl (circa 0,16 mmol/L) è intolleranza e rischio di rialimentazione (soprattutto all'avvio o a ogni aumento dell'apporto; Stoppe, Lee, Arabi 2026); sotto 0,8 mmol/L (≈ 2,5 mg/dl) il paziente non è ancora pronto per la fase tardiva, e questo ferma l'avanzamento senza far tornare indietro (scelta dell'app). Il bilancio azotato peggiora se cala di almeno `nb_delta` e resta sfavorevole se stabile ma sotto −5 g N/die. Un dato più vecchio di 2 giorni non conta per la fase; nel consiglio di oggi la PCR vale fino a 7 giorni, perché il prelievo è settimanale.
 - Funzione (gruppo F): mobilizzazione, stato di coscienza, alimentazione per os. Contano solo per il Recupero.
 
 **Candidato del giorno.**
@@ -142,6 +142,7 @@ La pagina divide gli esami dell'ultima giornata in «Da fare», «A posto» e «
 | Potassio, sodio, glicemia | ogni giorno | |
 | Urea e creatinina | ogni giorno | |
 | Calcio, albumina, peso, bilancio idrico | ogni 7 giorni | |
+| PCR | ogni 7 giorni | |
 | Trigliceridi | ogni 7 giorni | ogni 3 con propofol, NP o ultimo valore > 400 mg/dl |
 | AST e ALT | ogni 7 giorni | ogni 3 con NP |
 | Azoto urinario 24 h | ogni 7 giorni | anche quando le proteine cambiano di almeno 0,2 g/kg |
@@ -151,7 +152,7 @@ La pagina divide gli esami dell'ultima giornata in «Da fare», «A posto» e «
 
 Fonti: protocollo di reparto (6.3, 6.6–6.10, 6.12) per le scadenze; Berger 2019 (tab. 2, testo letto nel manoscritto accettato) dove chiede di più. Differenze mostrate nella pagina e non risolte: trigliceridi e AST/ALT due volte a settimana in Berger 2019 contro il controllo settimanale del protocollo; fosfato e magnesio quotidiani più a lungo.
 
-Confermate in reparto: fosfato ricontrollato il giorno dopo con ultimo valore < 2,5 mg/dl; trigliceridi e AST/ALT ogni 3 giorni nelle condizioni indicate; urea e creatinina ogni giorno per tutti (checklist 6.10; il 6.8 le indica settimanali dopo i primi giorni). Scelta dell'app, da confermare: in un riquadro a parte, PCR suggerita se più vecchia di 2 giorni perché serve alla proposta di fase. Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura.
+Confermate in reparto: fosfato ricontrollato il giorno dopo con ultimo valore < 2,5 mg/dl; trigliceridi e AST/ALT ogni 3 giorni nelle condizioni indicate; urea e creatinina ogni giorno per tutti (checklist 6.10; il 6.8 le indica settimanali dopo i primi giorni). La PCR si fa ogni settimana col quadro nutrizionale, come in reparto (il protocollo non ne fissa la frequenza); può essere utile ripeterla già dopo 3 giorni per un trend più preciso (l'app lo suggerisce come facoltativo); la proposta di fase la usa solo se di al massimo 2 giorni. Calorimetria, ecografia e IGF-1 seguono le finestre del protocollo di misura.
 
 ## Calorimetria
 

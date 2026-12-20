@@ -199,7 +199,7 @@ async function run() {
     log(W.decisione(qf, 3, gi).energia.az === 'mantieni' && W.decisione(qf, 3, gi).energia.motivi.some(m => m.t.includes('Intolleranza')), 'decisione: ristagno 600 ml → energia "mantieni, non salire"');
     const bn = { fase: 'Recupero', prot: 150, uun: 300, diuresi: 2, urea_i: 30, urea_f: 30, creat: 0.8 };
     log(W.decisione(qf, 4, bn).proteine.az === 'riduci' && W.decisione(qf, 4, bn).proteine.testo.includes('+3'), 'decisione: bilancio azotato > +3 → proteine "riduci" (protocollo)');
-    log(W.decisione(vuoto, 1, {}).mancano.some(m => m.includes('PCR')) && W.decisione(vuoto, 1, { pcr: 100 }).mancano.includes('PCR di almeno due giorni') && W.decisione(vuoto, 1, {}).mancano.includes('dati del bilancio azotato'), 'decisione: senza dati indica quali campi inserire');
+    log(W.decisione(vuoto, 1, {}).mancano.some(m => m.includes('PCR')) && W.decisione(vuoto, 1, { pcr: 100 }).mancano.includes('due misure di PCR, l\'ultima negli ultimi 7 giorni') && W.decisione(vuoto, 1, {}).mancano.includes('dati del bilancio azotato'), 'decisione: senza dati indica quali campi inserire');
 
     // giornata rapida
     W.location.hash = '#/p/qf/q/4'; await sleep(200);
@@ -613,11 +613,11 @@ async function run() {
     const lab = { p: 3, mg: 2, k: 4, na: 140, ca: 9, creat: 0.8, urea_f: 40, glic_media: 140, tg: 150, ast: 30, alt: 30, alb: 3, uun: 700, diuresi: 2, peso: 80, bilancio: 0, pcr: 50 };
     const mg5 = extra => ({ 1: { ...lab, via: 'SNG', prot: 100, fase: 'Subacuta' }, 5: { via: 'SNG', prot: 100, fase: 'Subacuta', ...extra } });
     const m1 = mo('mo1', { 1: { via: 'Digiuno', fase: 'Acuta' } });
-    log(['Fosfato', 'Magnesio', 'Potassio', 'Sodio', 'Calcio', 'Urea e creatinina', 'Glicemia', 'Trigliceridi', 'AST e ALT', 'Albumina', 'Azoto urinario (24 h)', 'Peso', 'Bilancio idrico'].every(x => m1.fare.includes(x))
+    log(['Fosfato', 'Magnesio', 'Potassio', 'Sodio', 'Calcio', 'Urea e creatinina', 'Glicemia', 'Trigliceridi', 'AST e ALT', 'Albumina', 'PCR', 'Azoto urinario (24 h)', 'Peso', 'Bilancio idrico'].every(x => m1.fare.includes(x))
       && ['25-OH vitamina D', 'Folati', 'Vitamina B12'].every(x => m1.poi.includes(x)) && !m1.fare.includes('Ristagno gastrico'), 'dosare: all\'ingresso tutto il pannello del protocollo è da fare, vitamine solo dopo la seconda settimana, niente ristagno senza NE gastrica');
     const m5 = mo('mo2', mg5({}));
     log(['Potassio', 'Sodio', 'Glicemia', 'Urea e creatinina', 'Ristagno gastrico'].every(x => m5.fare.includes(x)) && ['Fosfato', 'Magnesio', 'Trigliceridi', 'AST e ALT', 'Calcio', 'Azoto urinario (24 h)', 'Peso'].every(x => m5.ok.includes(x)), 'dosare: giorno 5 a basso rischio → quotidiani K, Na, glicemia, urea, creatinina e ristagno; il resto è settimanale');
-    log(m5.app.includes('PCR') && !m5.app.includes('Urea e creatinina'), 'dosare: PCR suggerita per la fase se più vecchia di 2 giorni (riquadro a parte); urea e creatinina sono già quotidiane');
+    log(m5.ok.includes('PCR') && mo('mo2b', { 1: { ...lab }, 8: {} }).fare.includes('PCR'), 'dosare: PCR settimanale (a posto al giorno 5, da fare al giorno 8)');
     const m5r = mo('mo3', mg5({}), { rf_peso: 'Severo' });
     log(['Fosfato', 'Magnesio', 'Urea e creatinina'].every(x => m5r.fare.includes(x)), 'dosare: con rischio di rialimentazione fosfato, magnesio e funzione renale quotidiani fino al giorno 7');
     log(mo('mo4', { 1: { ...lab, p: 2.2 }, 5: {} }).fare.includes('Fosfato'), 'dosare: fosfato sotto 2,5 mg/dl → quotidiano');
@@ -865,6 +865,24 @@ async function run() {
       fill(W, 'politrauma', 'Sì'); const ok = submit(W); await sleep(200);
       W.location.hash = '#/p/pt/profilo'; await sleep(200);
       log(ok && DB().patients[0].politrauma === 'Sì' && txt(W, '#view').includes('TBI · politrauma'), 'profilo: «Politrauma» salvato e mostrato accanto alla diagnosi');
+    }
+
+    // ---------- PCR: ultime due misure, validità e ripetizione a 3 giorni ----------
+    {
+      const giorni = (n, pcr) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, { fase: 'Subacuta', via: 'SNG', kcal: 1200, prot: 80, grv: 100, nora: 0, sofa: 4, ...(pcr[i + 1] != null ? { pcr: pcr[i + 1] } : {}) }]));
+      const pz = (n, pcr) => ({ id: 'pc', code: 'PC', sex: 'M', age: 54, height: 175, peso: 80, dx: 'TBI', days: giorni(n, pcr) });
+      const motivo = (n, pcr) => { const q = pz(n, pcr); return (W.NT.decisione(q, n, q.days[n]).energia.motivi.find(m => m.t.startsWith('PCR')) || {}); };
+      const serieP = { 1: 200, 8: 50, 15: 120 };
+      const m15 = motivo(15, serieP), q15 = pz(15, serieP), fase = W.NT.marcatori(q15, 15, q15.days[15]).find(m => m.k === 'pcr');
+      log(m15.tipo === 'stop' && m15.t.includes('in aumento') && m15.t.includes('giorni 8–15') && fase.stato === 'peggio', 'PCR 200 → 50 → 120: conta l\'ultimo confronto (in aumento), non il primo');
+      log(motivo(22, serieP).tipo === 'stop' && !motivo(23, serieP).t, 'consiglio di oggi: la PCR vale fino a 7 giorni dall\'ultima misura, poi non conta');
+      const vis = (n, pcr) => { const q = pz(n, pcr); return W.NT.monStato(q, n, q.days[n]); };
+      const facolt = s => s.app.some(v => v.nome === 'PCR'), dovuta = s => s.fare.some(v => v.nome === 'PCR');
+      log(!facolt(vis(10, { 8: 50 })) && facolt(vis(11, { 8: 50 })) && !dovuta(vis(11, { 8: 50 })) && dovuta(vis(15, { 8: 50 })) && !facolt(vis(15, { 8: 50 })), 'dosare: PCR facoltativa a 3 giorni, in scadenza a 7');
+      DB().patients = [pz(15, serieP)]; W.eval('save()');
+      W.location.hash = '#/p/pc/esami'; await sleep(250);
+      const riga = [...all(W, '#view table tbody tr')].map(r => r.textContent).find(t => t.startsWith('PCR')) || '';
+      log(riga.includes('8–15') && !/NaN|undefined/.test(txt(W, '#view')), 'esami: la tabella confronta le ultime due PCR');
     }
 
     // ---------- nessuno scorrimento orizzontale a 390 px, con un paziente dimostrativo ricco di dati ----------

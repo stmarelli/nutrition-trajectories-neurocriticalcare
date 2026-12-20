@@ -33,7 +33,7 @@
       R('fonte', 'Berger 2019: ammoniemia se lo stato di coscienza peggiora senza spiegazione; prealbumina una volta a settimana insieme alla PCR (non richiesta dal protocollo, non inserita nell\'app).', ['berger19']),
     ]],
     ['Misure e traiettoria', [
-      R('app', 'La proposta di fase usa solo marcatori di al massimo 2 giorni: per questo l\'app suggerisce la PCR almeno ogni 2 giorni, anche quando il protocollo non la chiede.', []),
+      R('app', 'PCR ogni settimana col quadro nutrizionale, come in reparto: il protocollo non ne fissa la frequenza. Può essere utile ripeterla già dopo 3 giorni per un trend più preciso: l\'app lo suggerisce, senza metterla in scadenza. La proposta di fase usa la PCR solo se di al massimo 2 giorni.', []),
       R('app', 'Calorimetria, ecografia, IGF-1, ormoni ed emocromo con formula seguono le finestre del protocollo di misura (ricerca). IGF-1 e ormoni non guidano la prescrizione.', []),
     ]],
   ];
@@ -74,6 +74,7 @@
       v('Trigliceridi', [['tg']], tgStretti ? 3 : 7, tgStretti ? [d.propofol > 0 ? 'propofol' : '', np ? 'NP' : '', tgAlto ? 'ultimo valore > 400 mg/dl' : ''].filter(Boolean).join(', ') : 'settimanale (6.8); Berger 2019: due volte a settimana'),
       v('AST e ALT', [['ast'], ['alt']], np ? 3 : 7, np ? 'NP' : 'settimanale (6.8); Berger 2019: due volte a settimana'),
       v('Albumina', [['alb']], 7, 'settimanale (6.8); segue l\'infiammazione, non lo stato nutrizionale'),
+      v('PCR', [['pcr']], 7, 'ogni settimana col quadro nutrizionale (come in reparto)'),
       v('Azoto urinario (24 h)', [['uun', 'uun_tot', 'tun']], 7, crrt ? 'settimanale; in CRRT serve anche l\'urea nell\'effluente' : 'settimanale (6.8) e dopo un cambio di proteine'),
       v('Peso', [['peso']], 7, 'ingresso e poi settimanale (6.8); un peso identico al precedente non conta come nuova pesata'),
       v('Bilancio idrico', [['bilancio']], 7, 'ingresso e poi settimanale (6.8)'),
@@ -98,9 +99,9 @@
       }
       (dovuto ? out.fare : out.ok).push({ ...v, ult: g, perche });
     }
-    // utile alla proposta di fase (scelta dell'app): solo se il protocollo non lo chiede già oggi
+    // facoltativa: una PCR a 3 giorni dall'ultima rende il trend più preciso
     const gPcr = ultima(p, n, [['pcr']]);
-    if (gPcr == null || n - gPcr >= 2) out.app.push({ nome: 'PCR', ult: gPcr });
+    if (gPcr != null && n - gPcr >= 3 && !out.fare.some(v => v.nome === 'PCR')) out.app.push({ nome: 'PCR', ult: gPcr });
     return out;
   };
 
@@ -135,8 +136,8 @@
       x.np ? ['warn', 'NP'] : null, d.propofol > 0 ? ['info', 'propofol'] : null, x.rientro ? ['bad', 'rientro in fase acuta'] : null].filter(Boolean);
     const fare = s.fare.map(v => ({ nome: v.nome, tone: 'todo', t: `${ogniTxt(v.ogni)} · ${ultTxt(v.ult, n)} · ${v.perche}` }));
     const ok = s.ok.map(v => ({ nome: v.nome, tone: 'ok', t: `${ultTxt(v.ult, n)}, prossimo al giorno ${v.ult + v.ogni}` }));
-    const app = s.app.map(v => ({ nome: v.nome, tone: 'info', t: `${ultTxt(v.ult, n)}: serve un valore di al massimo 2 giorni` }));
     const crrtGg = ns.filter(g => p.days[g].crrt === 'Sì').length;
+    const app = s.app.map(v => ({ nome: v.nome, tone: 'info', t: `${ultTxt(v.ult, n)}: ripeterla già a 3 giorni rende il trend più preciso` }));
     const poi = s.poi.map(v => ({ nome: v.nome, tone: 'info', t: `dal giorno ${v.da}` }));
     const oligo = { nome: 'Rame, selenio, zinco', tone: 'info', t: crrtGg > 14 ? `CRRT da ${crrtGg} giorni: considera di misurarli` : 'solo con ustioni o CRRT oltre 2 settimane' };
     poi.push(...(crrtGg > 14 ? [] : [oligo]), { nome: 'Ammoniemia', tone: 'info', t: 'solo se la coscienza peggiora senza spiegazione o la funzione epatica è alterata' });
@@ -145,7 +146,7 @@
         `<div class="gate-top">${chips.map(c => `<span class="chip ${c[0]}">${esc(c[1])}</span>`).join('')}</div>`
         + (fare.length ? ck(crrtGg > 14 ? fare.concat(oligo) : fare) : '<p class="dx">Gli esami del protocollo risultano aggiornati.</p>' + (crrtGg > 14 ? ck([oligo]) : ''))
         + `<a class="btn full" href="#/p/${p.id}/q/${n}">${ic('clipboard', 18)} Inserisci i valori della giornata ${n}</a>`)
-      + (app.length ? card('trend', 'Scelta dell\'app', 'Utile per proporre la fase', ck(app)) : '')
+      + (app.length ? card('trend', 'Facoltativo', 'Utile per il trend', ck(app)) : '')
       + card('activity', 'Misure strumentali', 'Calorimetria, ecografia, IGF-1, ormoni', strumentali(p, n).length ? ck(strumentali(p, n)) : '<p class="dx">Nessuna misura in programma.</p>')
       + card('check', 'A posto e più avanti', 'Prossime scadenze', (ok.length ? ck(ok) : '') + `<details class="ins info"><summary>Più avanti o solo in certi casi</summary>${ck(poi)}</details>`)
       + fonti();
